@@ -3,6 +3,7 @@ import Header from './components/Header'
 import Hero from './components/Hero'
 import Projects from './components/Projects'
 import Experience from './components/Experience'
+import Education from './components/Education'
 import Footer from './components/Footer'
 import BootIntro from './components/BootIntro'
 import CvCursor from './components/CvCursor'
@@ -84,6 +85,7 @@ export default function App() {
       <main id="main-content" tabIndex={-1}>
         <Hero ready={ready} />
         <Experience />
+        <Education />
         <Projects />
       </main>
 

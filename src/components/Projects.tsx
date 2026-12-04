@@ -1,142 +1,287 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
 import { projects, type Project } from '../data/projects'
 import { site } from '../data/site'
-import { reducedMotion } from '../lib/motion'
+import { finePointer, reducedMotion } from '../lib/motion'
 import { fetchGithubProjects } from '../lib/github'
 import { safeLink } from '../lib/links'
+import { useModal } from '../lib/modal'
 import ProjectDetail from './ProjectDetail'
 import StatLine from './StatLine'
 
 // the filter that shows every project
 const ALL = 'all'
-// how long each project stays on the big screen before the next one comes up, in ms
-const DWELL = 9000
-// how long the auto play waits after someone picks a project by hand
-const HANDS_OFF = 30000
+// the group for repos pulled from github that have no category
+const GITHUB = 'github'
 
-// a made up but steady confidence score for a project, so the label doesn't change every redraw
-function confidence(id: string) {
-  let n = 0
-  for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) % 997
-  return (0.9 + (n % 9) / 100).toFixed(2)
+// a steady random number generator, so the same project always lands in the same spot
+function seeded(text: string) {
+  let seed = 0
+  for (const ch of text) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
 }
 
 // a field of ascii noise that's always the same for the same project
 function asciiField(id: string) {
   const chars = ' .:-=+*#%@'
-  let seed = 0
-  for (const ch of id) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 4294967296
-  }
+  const rand = seeded(id)
   return Array.from({ length: 22 }, () => Array.from({ length: 80 }, () => chars[Math.floor(rand() * rand() * chars.length)]).join('')).join('\n')
 }
 
-// the screen for a project with no clip or picture: static in ascii with its name
-function NoSignal({ project }: { project: Project }) {
-  const field = useMemo(() => asciiField(project.id), [project.id])
-  return (
-    <div className="bay-nosignal">
-      <pre aria-hidden="true">{field}</pre>
-      <p>
-        &gt; {project.id}_<span>no footage yet</span>
-      </p>
-    </div>
-  )
+// one star on the map, where it sits in percent of the map and how bright it is
+type Star = { project: Project; x: number; y: number; size: number; group: string }
+// one constellation: its name, where the name sits, and the lines between its stars
+type Cluster = { id: string; label: string; x: number; y: number; lines: [Star, Star][] }
+
+// works out the whole map from the list of projects, so a new project just shows up in its category's constellation
+function layout(list: Project[], groups: { id: string; label: string }[], wide: boolean) {
+  const used = groups.filter(g => list.some(p => (p.category ?? GITHUB) === g.id))
+  const count = Math.max(used.length, 1)
+  // constellations are laid out in a grid, stacked one under another on a phone
+  const cols = wide ? (count <= 3 ? count : Math.ceil(count / 2)) : 1
+  const rows = Math.ceil(count / cols)
+  const stars: Star[] = []
+  const clusters: Cluster[] = []
+
+  used.forEach((g, gi) => {
+    const members = list.filter(p => (p.category ?? GITHUB) === g.id)
+    const rand = seeded(g.id)
+    // the middle of this constellation's cell, nudged a little so the grid doesn't look like a grid
+    const col = gi % cols
+    const row = Math.floor(gi / cols)
+    // on a phone the stars stay on the left so every name has room to its right
+    const cx = wide ? ((col + 0.5) / cols) * 100 + (rand() - 0.5) * (30 / cols) : 30
+    const cy = ((row + 0.5) / rows) * 100 + (rand() - 0.5) * (14 / rows)
+    // how far the stars can spread inside the cell
+    const rx = wide ? (100 / cols) * 0.3 : 22
+    const ry = (100 / rows) * (wide ? 0.3 : 0.36)
+    const turn = rand() * Math.PI * 2
+    const own: Star[] = members.map((project, j) => {
+      // spirals outward from the middle, one golden angle at a time, so any number of stars spreads evenly
+      const r = members.length === 1 ? 0 : Math.sqrt((j + 0.6) / members.length)
+      const a = turn + j * 2.39996
+      const x = Math.min(94, Math.max(4, cx + Math.cos(a) * r * rx + (rand() - 0.5) * 3))
+      const y = Math.min(92, Math.max(8, cy + Math.sin(a) * r * ry + (rand() - 0.5) * 3))
+      // projects with numbers and a clip shine a bit brighter
+      const size = 8 + (project.stat ? 3 : 0) + (project.media?.kind === 'video' ? 2 : 0)
+      return { project, x, y, size, group: g.id }
+    })
+    // joins the stars left to right so each constellation reads as one shape
+    const sorted = [...own].sort((a, b) => a.x - b.x)
+    const lines = sorted.slice(1).map((s, i) => [sorted[i], s] as [Star, Star])
+    // the name floats above the highest star
+    const top = Math.min(...own.map(s => s.y))
+    const left = Math.min(...own.map(s => s.x))
+    clusters.push({ id: g.id, label: g.label, x: Math.max(2, left - 2), y: Math.max(2, top - 9), lines })
+    stars.push(...own)
+  })
+
+  return { stars, clusters, rows }
 }
 
-// the big camera screen: the project's clip or picture with a vision overlay on top
-function Stage({ project, index, playing }: { project: Project; index: number; playing: boolean }) {
+// the faint twinkling stars behind everything, always in the same places
+const DUST = (() => {
+  const rand = seeded('dust')
+  return Array.from({ length: 120 }, () => ({
+    x: rand() * 100,
+    y: rand() * 100,
+    size: rand() * 2 + 0.6,
+    opacity: 0.2 + rand() * 0.6,
+    delay: rand() * 3,
+  }))
+})()
+
+// the clip or picture for a project, or ascii static when there's nothing yet
+function Footage({ project, play, eager = false }: { project: Project; play: boolean; eager?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
-  // a running clock in the corner, like a camera feed
-  const [clock, setClock] = useState(0)
+  const field = useMemo(() => asciiField(project.id), [project.id])
   const media = project.media
 
-  // plays the clip only while the screen is on view and nothing is open over it
+  // plays only while asked to, and not for people who asked for less motion
   useEffect(() => {
     const el = video.current
     if (!el) return
-    if (playing && !reducedMotion()) el.play().catch(() => {})
+    if (play && !reducedMotion()) el.play().catch(() => {})
     else el.pause()
-  }, [playing, project.id])
+  }, [play, project.id])
 
-  // ticks the clock while it's on view
-  useEffect(() => {
-    if (!playing) return
-    const start = Date.now()
-    const id = window.setInterval(() => setClock(Date.now() - start), 100)
-    return () => clearInterval(id)
-  }, [playing, project.id])
-
-  const secs = Math.floor(clock / 1000)
-  const time = `00:${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}:${String(Math.floor((clock % 1000) / 40)).padStart(2, '0')}`
-
-  return (
-    <div className="bay-cam" key={project.id}>
-      {/* the footage itself */}
-      {!media ? (
-        <NoSignal project={project} />
-      ) : media.kind === 'video' ? (
-        <video ref={video} src={media.src} poster={media.poster} aria-label={media.alt} muted loop playsInline preload="metadata" />
-      ) : (
-        <img src={media.src} alt={media.alt} decoding="async" />
-      )}
-
-      {/* the vision overlay: corners, a scan line on every switch, a box that tracks across the frame, and the readouts */}
-      <div className="bay-overlay" aria-hidden="true">
-        <span className="bay-corner tl" />
-        <span className="bay-corner tr" />
-        <span className="bay-corner bl" />
-        <span className="bay-corner br" />
-        <span className="bay-scan" />
-        <span className="bay-track">
-          <b>
-            {project.title.toLowerCase()} {confidence(project.id)}
-          </b>
-        </span>
-        <span className="bay-hud top">
-          <span>
-            <i /> CAM {String(index + 1).padStart(2, '0')}
-          </span>
-          <span>{time}</span>
-        </span>
+  if (!media)
+    return (
+      <div className="bay-nosignal">
+        <pre aria-hidden="true">{field}</pre>
+        <p>
+          &gt; {project.id}_<span>no footage yet</span>
+        </p>
       </div>
+    )
+  if (media.kind === 'video')
+    return <video ref={video} src={media.src} poster={media.poster} aria-label={media.alt} muted loop playsInline preload={eager ? 'auto' : 'metadata'} />
+  return <img src={media.src} alt={media.alt} decoding="async" />
+}
+
+// the small card that pops up next to a star while the mouse is on it, playing the project's clip
+function Peek({ star }: { star: Star }) {
+  // flips to the other side near the right edge, and above the star near the bottom
+  const flipX = star.x > 66
+  const flipY = star.y > 58
+  return (
+    <div
+      className="star-peek"
+      aria-hidden="true"
+      style={{
+        left: flipX ? undefined : `calc(${star.x}% + 26px)`,
+        right: flipX ? `calc(${100 - star.x}% + 26px)` : undefined,
+        top: flipY ? undefined : `calc(${star.y}% + 18px)`,
+        bottom: flipY ? `calc(${100 - star.y}% + 18px)` : undefined,
+      }}
+    >
+      <div className="star-peek-screen">
+        <Footage project={star.project} play eager />
+        <span className="bay-scan" />
+      </div>
+      <p className="mt-2 px-1 font-semibold leading-tight">{star.project.title}</p>
+      <p className="mt-1 px-1 pb-1 text-sm leading-snug text-card-mute">{star.project.description}</p>
     </div>
   )
 }
 
-// projects as an inspection bay: a big camera screen on the left, the list of feeds on the right
+type FocusProps = {
+  project: Project
+  index: number
+  // where on the screen the star was, the card grows out of that spot
+  from: { x: number; y: number }
+  label: string
+  onClose: () => void
+  onClosed: () => void
+  onReadMore: () => void
+}
+
+// the project pulled up big over the page: its clip with the scan line, what it is, and the buttons
+function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: FocusProps) {
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const demo = safeLink(project.demo)
+  const code = project.fromGithub ? safeLink(project.github) : undefined
+  const more = typeof project.details === 'string' && project.details.trim() !== ''
+
+  // a real modal: escape closes, the page behind is frozen, focus goes in and comes back out
+  useModal(true, {
+    behind: 'main, footer, header, .skip-link',
+    onEscape: onClose,
+    focusIn: () => closeButton.current,
+    focusOut: onClosed,
+  })
+
+  // the card grows out of the star that was clicked
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el) return
+    const box = el.getBoundingClientRect()
+    el.style.transformOrigin = `${from.x - box.left}px ${from.y - box.top}px`
+  }, [from])
+
+  return createPortal(
+    // the dark sheet over the page, clicking it goes back to the map
+    <div className="focus-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={project.title} className="focus-panel glass">
+        {/* the footage with the vision overlay: corners, the scan line and the camera label */}
+        <div className="bay-cam">
+          <Footage project={project} play eager />
+          <div className="bay-overlay" aria-hidden="true">
+            <span className="bay-corner tl" />
+            <span className="bay-corner tr" />
+            <span className="bay-corner bl" />
+            <span className="bay-corner br" />
+            <span className="bay-scan" />
+            <span className="bay-hud top">
+              <span>
+                <i /> CAM {String(index + 1).padStart(2, '0')}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* what the project is, its numbers and tags, and the buttons */}
+        <div className="bay-info">
+          <div className="min-w-0">
+            <p className="eyebrow text-blue-soft">{label}</p>
+            <h3 className="display mt-2 text-3xl md:text-4xl">{project.title}</h3>
+            <p className="mt-3 max-w-[60ch] text-base leading-snug text-card-mute">{project.description}</p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {project.tags.map((tag, i) => (
+                <li key={i} className="tag">
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="bay-side">
+            {project.stat && <StatLine stat={project.stat} className="bay-stat" />}
+            <div className="mt-5 flex flex-wrap gap-3">
+              {demo && (
+                <a href={demo} target="_blank" rel="noopener noreferrer" className="pill pill-accent" aria-label={`Live demo of ${project.title} (opens in new tab)`}>
+                  Live demo
+                </a>
+              )}
+              {more && (
+                <button type="button" className="pill pill-on-ink" aria-haspopup="dialog" onClick={onReadMore}>
+                  Read more
+                </button>
+              )}
+              {code && (
+                <a href={code} target="_blank" rel="noopener noreferrer" className="pill pill-on-ink" aria-label={`Code for ${project.title} (opens in new tab)`}>
+                  View code
+                </a>
+              )}
+            </div>
+            {project.desktopOnly && <p className="meta mt-3 text-card-mute">Desktop only, needs a keyboard</p>}
+          </div>
+        </div>
+
+        {/* the round close button on the corner */}
+        <button ref={closeButton} type="button" onClick={onClose} className="focus-close" aria-label="Close">
+          <X size={18} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+// projects as a star map: every project is a star, grouped into a constellation per category
 export default function Projects() {
-  const section = useRef<HTMLElement>(null)
+  const map = useRef<HTMLDivElement>(null)
   // the hand-written projects, plus any repos tagged on github
   const [list, setList] = useState(projects)
   // the category picked in the filter row, or all of them
   const [filter, setFilter] = useState(ALL)
-  // the project on the big screen
-  const [current, setCurrent] = useState(0)
-  // the project whose write-up is open, if any
+  // the star the mouse or keyboard is on, its clip plays in the little card
+  const [hover, setHover] = useState<string | null>(null)
+  // the project pulled up big, and the spot on screen it grew from
+  const [focus, setFocus] = useState<{ id: string; x: number; y: number } | null>(null)
+  // the project whose full write-up is open
   const [reading, setReading] = useState<Project | null>(null)
-  // the read more button that opened the write-up, focus goes back to it on close
-  const opener = useRef<HTMLElement | null>(null)
-  // true while the section is on screen, the clip and the auto play only run then
-  const [onScreen, setOnScreen] = useState(false)
-  // true for a while after a pick by hand, the auto play holds off until it clears
-  const handsOff = useRef(false)
-  const handsOffTimer = useRef(0)
-  // bumped to check again once the hands off wait is over
-  const [tick, setTick] = useState(0)
+  // the star that opened things, focus goes back to it on close
+  const opener = useRef<HTMLButtonElement | null>(null)
+  // true on wider screens, the map spreads its constellations out more
+  const [wide, setWide] = useState(true)
 
-  // categories that have at least one project, in the order set in the dashboard
-  const categories = (site.projects.categories ?? [])
-    .filter(c => c.label.trim() !== '')
-    .map(c => ({ ...c, count: list.filter(p => p.category === c.id).length }))
-    .filter(c => c.count > 0)
-  const shown = filter === ALL ? list : list.filter(p => p.category === filter)
-  const project = shown[Math.min(current, shown.length - 1)]
-  const label = (id?: string) => categories.find(c => c.id === id)?.label ?? 'GitHub'
+  // categories in the order set in the dashboard, plus one for github repos with no category
+  const groups = useMemo(
+    () => [...(site.projects.categories ?? []).filter(c => c.label.trim() !== ''), { id: GITHUB, label: 'GitHub' }],
+    [],
+  )
+  const counted = groups.map(g => ({ ...g, count: list.filter(p => (p.category ?? GITHUB) === g.id).length })).filter(g => g.count > 0)
+  const label = (id?: string) => groups.find(g => g.id === (id ?? GITHUB))?.label ?? 'GitHub'
+  const { stars, clusters, rows } = useMemo(() => layout(list, groups, wide), [list, groups, wide])
+  const hovered = stars.find(s => s.project.id === hover)
+  const focused = focus ? list.find(p => p.id === focus.id) : undefined
 
-  // adds the tagged github repos to the end of the list, the page works fine without them
+  // adds the tagged github repos to the map, the page works fine without them
   useEffect(() => {
     let cancelled = false
     fetchGithubProjects()
@@ -149,47 +294,29 @@ export default function Projects() {
     }
   }, [])
 
-  // keeps track of whether the section is on screen
+  // watches the map's width to pick the phone or desktop layout
   useEffect(() => {
-    const el = section.current
+    const el = map.current
     if (!el) return
-    const watcher = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.25 })
+    const watcher = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 640))
     watcher.observe(el)
     return () => watcher.disconnect()
   }, [])
 
-  // moves on to the next project every few seconds while the section is on view
-  useEffect(() => {
-    if (!onScreen || reading || reducedMotion() || shown.length < 2) return
-    const id = window.setTimeout(() => {
-      if (handsOff.current) return setTick(t => t + 1)
-      setCurrent(c => (c + 1) % shown.length)
-    }, DWELL)
-    return () => clearTimeout(id)
-  }, [current, onScreen, reading, shown.length, tick])
-
-  // puts a project on the big screen, picked by hand
-  function choose(i: number) {
-    handsOff.current = true
-    clearTimeout(handsOffTimer.current)
-    handsOffTimer.current = window.setTimeout(() => (handsOff.current = false), HANDS_OFF)
-    setCurrent(i)
-  }
-
-  // shows one category, or everything, starting from its first project
-  function pick(next: string) {
-    if (next === filter) return
-    setCurrent(0)
-    setFilter(next)
+  // pulls a project up big, growing out of its star
+  function open(star: Star, button: HTMLButtonElement) {
+    const box = button.getBoundingClientRect()
+    opener.current = button
+    setHover(null)
+    setFocus({ id: star.project.id, x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }
 
   const github = safeLink(site.github)
-  const demo = safeLink(project?.demo)
-  const code = project?.fromGithub ? safeLink(project.github) : undefined
-  const more = typeof project?.details === 'string' && project.details.trim() !== ''
+  // the map gets taller when the constellations stack into more rows
+  const height = rows * (wide ? 310 : 240)
 
   return (
-    <section ref={section} id="projects" className="px-4 md:px-8 py-20 md:py-28">
+    <section id="projects" className="px-4 md:px-8 py-20 md:py-28">
       {/* headline with the github button next to it */}
       <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
@@ -203,14 +330,14 @@ export default function Projects() {
         )}
       </div>
 
-      {/* filter buttons: everything, or one category at a time */}
-      {categories.length > 0 && (
-        <div data-reveal role="group" aria-label="Filter projects by category" className="mt-8 flex flex-wrap gap-2">
-          {[{ id: ALL, label: 'All', count: list.length }, ...categories].map(c => (
+      {/* filter buttons: picking one lights up that constellation and dims the rest */}
+      {counted.length > 1 && (
+        <div data-reveal role="group" aria-label="Highlight projects by category" className="mt-8 flex flex-wrap gap-2">
+          {[{ id: ALL, label: 'All', count: list.length }, ...counted].map(c => (
             <button
               key={c.id}
               type="button"
-              onClick={() => pick(c.id)}
+              onClick={() => setFilter(c.id)}
               aria-pressed={filter === c.id}
               aria-label={`${c.label}, ${c.count} ${c.count === 1 ? 'project' : 'projects'}`}
               className="pill filter-pill"
@@ -222,90 +349,99 @@ export default function Projects() {
         </div>
       )}
 
-      {project && (
-        <div data-reveal className="bay mt-8">
-          {/* the big screen and everything about the project on it */}
-          <article className="bay-main glass" data-cursor="project">
-            <Stage project={project} index={current} playing={onScreen && !reading} />
-            <div className="bay-info">
-              <div className="min-w-0">
-                <p className="eyebrow text-blue-soft">{label(project.category)}</p>
-                <h3 className="display mt-2 text-4xl md:text-5xl">{project.title}</h3>
-                <p className="mt-3 max-w-[60ch] text-base md:text-lg leading-snug text-card-mute">{project.description}</p>
-                <ul className="mt-4 flex flex-wrap gap-2">
-                  {project.tags.map((tag, i) => (
-                    <li key={i} className="tag">
-                      {tag}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              {/* the headline numbers and the buttons, on the right on wide screens */}
-              <div className="bay-side">
-                {project.stat && <StatLine stat={project.stat} className="bay-stat" />}
-                <div className="mt-5 flex flex-wrap gap-3">
-                  {demo && (
-                    <a href={demo} target="_blank" rel="noopener noreferrer" className="pill pill-accent" aria-label={`Live demo of ${project.title} (opens in new tab)`}>
-                      Live demo
-                    </a>
-                  )}
-                  {more && (
-                    <button
-                      type="button"
-                      className="pill pill-on-ink"
-                      aria-haspopup="dialog"
-                      aria-label={`Read more about ${project.title}`}
-                      onClick={e => {
-                        opener.current = e.currentTarget
-                        setReading(project)
-                      }}
-                    >
-                      Read more
-                    </button>
-                  )}
-                  {code && (
-                    <a href={code} target="_blank" rel="noopener noreferrer" className="pill pill-on-ink" aria-label={`Code for ${project.title} (opens in new tab)`}>
-                      View code
-                    </a>
-                  )}
-                </div>
-                {project.desktopOnly && <p className="meta mt-3 text-card-mute">Desktop only, needs a keyboard</p>}
-              </div>
-            </div>
-          </article>
+      {/* the map itself */}
+      <div data-reveal ref={map} className="star-map mt-8" style={{ height }}>
+        {/* faint background stars */}
+        <div className="star-dust" aria-hidden="true">
+          {DUST.map((d, i) => (
+            <span
+              key={i}
+              style={{ left: `${d.x}%`, top: `${d.y}%`, width: d.size, height: d.size, opacity: d.opacity, animationDelay: `-${d.delay}s` }}
+            />
+          ))}
+        </div>
 
-          {/* every project as a feed you can switch to, the one on screen is lit gold with a bar counting down to the next */}
-          <ol className="bay-list" aria-label="Projects">
-            {shown.map((p, i) => (
-              <li key={p.id}>
+        {/* the lines joining each constellation */}
+        <svg className="star-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {clusters.map(c =>
+            c.lines.map(([a, b], i) => (
+              <line
+                key={`${c.id}-${i}`}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                vectorEffect="non-scaling-stroke"
+                className={filter !== ALL && filter !== c.id ? 'is-dim' : ''}
+              />
+            )),
+          )}
+        </svg>
+
+        {/* each constellation's name */}
+        {clusters.map(c => (
+          <p
+            key={c.id}
+            className={`star-group ${filter !== ALL && filter !== c.id ? 'is-dim' : ''}`}
+            style={{ left: `${c.x}%`, top: `${c.y}%` }}
+            aria-hidden="true"
+          >
+            {c.label}
+          </p>
+        ))}
+
+        {/* the stars, one button per project */}
+        <ul aria-label="Projects">
+          {stars.map(s => {
+            const dim = filter !== ALL && filter !== s.group
+            return (
+              <li key={s.project.id}>
                 <button
                   type="button"
-                  onClick={() => choose(i)}
-                  aria-current={i === current ? 'true' : undefined}
-                  className="bay-row"
+                  className={`star ${dim ? 'is-dim' : ''} ${s.x > 72 ? 'is-flipped' : ''}`}
+                  style={{ left: `${s.x}%`, top: `${s.y}%` }}
+                  onClick={e => open(s, e.currentTarget)}
+                  onPointerEnter={() => finePointer() && setHover(s.project.id)}
+                  onPointerLeave={() => setHover(h => (h === s.project.id ? null : h))}
+                  onFocus={() => setHover(s.project.id)}
+                  onBlur={() => setHover(h => (h === s.project.id ? null : h))}
+                  aria-label={`${s.project.title}, ${label(s.project.category)}`}
+                  aria-haspopup="dialog"
                 >
-                  <span className="bay-num">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="min-w-0">
-                    <span className="bay-row-title">{p.title}</span>
-                    <span className="bay-row-meta">
-                      {label(p.category)}
-                      {p.stat ? ` · ${p.stat.split(' · ')[0]}` : ''}
-                    </span>
-                  </span>
-                  {p.media?.kind === 'video' && <span className="bay-live">live</span>}
-                  {i === current && onScreen && !reading && <span key={`${p.id}-${current}`} className="bay-timer" />}
+                  <span className="star-ring" aria-hidden="true" />
+                  <i style={{ width: s.size, height: s.size }} aria-hidden="true" />
+                  <b aria-hidden="true">{s.project.title}</b>
                 </button>
               </li>
-            ))}
-          </ol>
-          {/* tells screen readers which project is up */}
-          <p className="sr-only" aria-live="polite">
-            Showing {project.title}, project {current + 1} of {shown.length}
-          </p>
-        </div>
+            )
+          })}
+        </ul>
+
+        {/* the little playing preview next to the star the mouse is on */}
+        {hovered && !focus && <Peek key={hovered.project.id} star={hovered} />}
+
+        <p className="star-hint" aria-hidden="true">
+          {wide ? 'hover a star to watch it, click to pull it up' : 'tap a star to pull it up'}
+        </p>
+      </div>
+
+      {/* the project pulled up big */}
+      {focused && focus && (
+        <Focus
+          project={focused}
+          index={list.indexOf(focused)}
+          from={focus}
+          label={label(focused.category)}
+          onClose={() => setFocus(null)}
+          onClosed={() => opener.current?.focus({ preventScroll: true })}
+          onReadMore={() => {
+            setFocus(null)
+            setReading(focused)
+          }}
+        />
       )}
 
-      {/* the bigger write-up for one project, on top of the page */}
+      {/* the full write-up for one project, on top of the page */}
       {reading && <ProjectDetail project={reading} onClose={() => setReading(null)} onClosed={() => opener.current?.focus({ preventScroll: true })} />}
     </section>
   )

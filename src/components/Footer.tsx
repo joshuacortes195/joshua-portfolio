@@ -70,20 +70,22 @@ export default function Footer() {
 
   return (
     <footer id="contact" className="px-4 md:px-8 py-20 md:py-28">
-      <p data-reveal className="eyebrow">
+      {/* headline, centered over the card */}
+      <p data-reveal className="eyebrow text-center">
         {site.contact.eyebrow}
       </p>
-      <h2 data-reveal className="display section-title mt-3">
+      <h2 data-reveal className="display section-title mt-3 text-center">
         {site.contact.title}
       </h2>
 
-      <div className="glass mt-10 md:mt-14 rounded-3xl p-6 md:p-10 grid gap-x-8 gap-y-12 md:grid-cols-12">
+      {/* one narrow card: email and links on top, the form under them */}
+      <div className="glass mx-auto mt-10 md:mt-12 max-w-[40rem] rounded-3xl p-5 md:p-8">
         {/* email and social links */}
-        <div data-reveal className="md:col-span-5">
-          <a href={`mailto:${site.email}`} className="link inline-block py-2.5 text-xl lg:text-2xl font-semibold tracking-tight break-all">
+        <div data-reveal className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line pb-4">
+          <a href={`mailto:${site.email}`} className="link inline-block py-2 text-lg md:text-xl font-semibold tracking-tight break-all">
             {site.email}
           </a>
-          <ul className="mt-3 flex gap-6 text-lg">
+          <ul className="flex gap-5 text-base">
             {github && (
               <li>
                 <a href={github} target="_blank" rel="noopener noreferrer" className="link inline-block py-2">
@@ -109,7 +111,7 @@ export default function Footer() {
         </div>
 
         {/* contact form */}
-        <form data-reveal onSubmit={handleSubmit} className="md:col-span-6 md:col-start-7 space-y-8" noValidate>
+        <form data-reveal onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
           {/* hidden trap field for spam bots */}
           <input
             type="checkbox"
@@ -119,52 +121,55 @@ export default function Footer() {
             style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px' }}
           />
 
-          <div>
-            <label htmlFor="contact-name" className="meta block">
-              Name
-            </label>
-            <input
-              id="contact-name"
-              className="field"
-              value={name}
-              onChange={e => {
-                setName(e.target.value)
-                typed()
-              }}
-              autoComplete="name"
-              required
-            />
-          </div>
+          {/* name and email side by side on wider screens */}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="contact-name" className="meta block">
+                Name
+              </label>
+              <input
+                id="contact-name"
+                className="field"
+                value={name}
+                onChange={e => {
+                  setName(e.target.value)
+                  typed()
+                }}
+                autoComplete="name"
+                required
+              />
+            </div>
 
-          <div>
-            <label htmlFor="contact-email" className="meta block">
-              Email
-            </label>
-            <input
-              ref={emailField}
-              id="contact-email"
-              className="field"
-              type="email"
-              value={email}
-              onChange={e => {
-                setEmail(e.target.value)
-                typed()
-                // the warning goes away as soon as the email is fixed
-                if (emailBad && EMAIL_SHAPE.test(e.target.value.trim())) setEmailBad(false)
-              }}
-              // checks the email when leaving the field, an empty one is left alone until sending
-              onBlur={() => setEmailBad(email.trim() !== '' && !EMAIL_SHAPE.test(email.trim()))}
-              autoComplete="email"
-              required
-              aria-invalid={emailBad}
-              aria-describedby={emailBad ? 'contact-email-error' : undefined}
-            />
-            {/* what's wrong with the email, read out with the field */}
-            {/* always there but hidden until needed, it sits in the gap under the field so nothing moves when it shows */}
-            <p id="contact-email-error" className={`field-error ${emailBad ? '' : 'invisible'}`}>
-              <span aria-hidden="true">!</span>
-              Enter a valid email, like name@company.com
-            </p>
+            <div>
+              <label htmlFor="contact-email" className="meta block">
+                Email
+              </label>
+              <input
+                ref={emailField}
+                id="contact-email"
+                className="field"
+                type="email"
+                value={email}
+                onChange={e => {
+                  setEmail(e.target.value)
+                  typed()
+                  // the warning goes away as soon as the email is fixed
+                  if (emailBad && EMAIL_SHAPE.test(e.target.value.trim())) setEmailBad(false)
+                }}
+                // checks the email when leaving the field, an empty one is left alone until sending
+                onBlur={() => setEmailBad(email.trim() !== '' && !EMAIL_SHAPE.test(email.trim()))}
+                autoComplete="email"
+                required
+                aria-invalid={emailBad}
+                aria-describedby={emailBad ? 'contact-email-error' : undefined}
+              />
+              {/* what's wrong with the email, read out with the field */}
+              {/* always there but hidden until needed, it sits in the gap under the field so nothing moves when it shows */}
+              <p id="contact-email-error" className={`field-error ${emailBad ? '' : 'invisible'}`}>
+                <span aria-hidden="true">!</span>
+                Enter a valid email, like name@company.com
+              </p>
+            </div>
           </div>
 
           <div>
@@ -179,22 +184,23 @@ export default function Footer() {
                 setMessage(e.target.value)
                 typed()
               }}
-              rows={4}
+              rows={3}
               required
             />
           </div>
 
-          <div>
+          {/* the note on the left, send button on the right */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="submit"
               disabled={!canSubmit}
-              className="pill pill-accent disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed"
+              className="order-2 pill pill-accent disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed"
             >
               {status === 'sending' ? 'Sending…' : site.contact.sendButton}
             </button>
             {/* says why the button is gray while a field is still empty, its room is kept so the page doesn't shrink when it goes */}
             {status !== 'sent' && (
-              <p className={`meta mt-3 text-ink-soft ${!canSubmit && status !== 'sending' ? '' : 'invisible'}`}>
+              <p className={`meta text-ink-soft ${!canSubmit && status !== 'sending' ? '' : 'invisible'}`}>
                 All three fields are needed.
               </p>
             )}

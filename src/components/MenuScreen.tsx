@@ -7,7 +7,7 @@ import { safeLink, sitePath } from '../lib/links'
 const BOOT = site.boot.menu
 
 // choices that jump to a part of the page
-const SECTIONS = ['experience', 'projects', 'contact']
+const SECTIONS = ['experience', 'education', 'projects', 'contact']
 
 // choices that open something in a new tab
 const LINKS = [

@@ -13,7 +13,8 @@
   "experience": {
     "title": "Professional Experience",
     "eyebrow": "Where I've worked",
-    "educationTitle": "Education"
+    "educationTitle": "Education",
+    "educationEyebrow": "Where I study"
   },
   "projects": {
     "title": "Projects",

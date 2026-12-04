@@ -1,5 +1,6 @@
 import type { Content } from './config'
-import { Group, Text, Area, List, RowTools } from './fields'
+import { Group, Text, Area, List, RowTools, Select } from './fields'
+import { SCENES } from '../data/experience'
 import { moveItem } from './list'
 
 type Props = {
@@ -14,7 +15,7 @@ export default function ExperienceTab({ content, change }: Props) {
 
   // new jobs and schools go on top since the lists run newest first
   function addJob() {
-    change(d => void d.experience.jobs.unshift({ role: '', company: '', dates: '', location: '', summary: '', bullets: [], steps: [], numbers: [] }))
+    change(d => void d.experience.jobs.unshift({ role: '', company: '', dates: '', location: '', summary: '', bullets: [], scene: '' }))
   }
   function addSchool() {
     change(d => void d.experience.education.unshift({ school: '', dates: '', detail: '' }))
@@ -52,21 +53,12 @@ export default function ExperienceTab({ content, change }: Props) {
               value={job.bullets}
               onChange={v => change(d => void (d.experience.jobs[i].bullets = v))}
             />
-            {/* the little animated diagram on the job's card */}
-            <List
-              label="Diagram steps, in order"
-              lines
-              rows={5}
-              value={job.steps ?? []}
-              onChange={v => change(d => void (d.experience.jobs[i].steps = v))}
-            />
-            {/* the big numbers under the diagram */}
-            <List
-              label='Key numbers, the number first then what it means, like "200+ trays an hour inspected"'
-              lines
-              rows={3}
-              value={job.numbers ?? []}
-              onChange={v => change(d => void (d.experience.jobs[i].numbers = v))}
+            {/* the little animated scene on the job's card */}
+            <Select
+              label="Animated scene"
+              value={job.scene ?? ''}
+              options={SCENES}
+              onChange={v => change(d => void (d.experience.jobs[i].scene = v))}
             />
           </div>
         ))}

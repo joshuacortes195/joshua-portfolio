@@ -9,10 +9,8 @@ export type Job = {
   summary: string
   // the full breakdown behind read more
   bullets: string[]
-  // the stages of the work, drawn as a little diagram on the card, leave empty for none
-  steps?: string[]
-  // the headline numbers under the diagram, one per line like "200+ trays an hour inspected"
-  numbers?: string[]
+  // the little animated scene on the card: "factory", "it", or leave empty for none
+  scene?: string
 }
 
 export type School = {
@@ -24,3 +22,10 @@ export type School = {
 // jobs and schools, newest first, edited from the admin dashboard
 export const jobs: Job[] = content.jobs as Job[]
 export const education: School[] = content.education
+
+// the animated scenes a job card can show, the dropdown choices in the dashboard
+export const SCENES: { value: string; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'factory', label: 'Factory line: coding, vision camera, robot arm' },
+  { value: 'it', label: 'IT support: server rack, remote session' },
+]
