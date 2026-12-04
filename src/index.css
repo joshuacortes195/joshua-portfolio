@@ -410,7 +410,7 @@ button, a, input, textarea {
   .star-peek {
     position: absolute;
     z-index: 5;
-    width: 18rem;
+    width: 21rem;
     padding: 0.5rem;
     border-radius: 1rem;
     background: rgb(12 16 26 / 0.95);
@@ -567,7 +567,6 @@ button, a, input, textarea {
   }
   @media (min-width: 768px) {
     .school {
-      grid-template-columns: auto minmax(0, 1fr) auto;
       padding: 2.25rem 2.5rem;
     }
   }
@@ -604,28 +603,16 @@ button, a, input, textarea {
     letter-spacing: -0.03em;
     line-height: 1.05;
   }
-  /* dates sit under everything on a phone, on the right on wider screens */
+  /* the dates under the degree, gold on the current school */
   .school-dates {
-    grid-column: 1 / -1;
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--ink);
+    margin-top: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
   }
   .school.is-current .school-dates {
     color: var(--accent);
-  }
-  @media (min-width: 768px) {
-    .school-dates {
-      grid-column: auto;
-      text-align: right;
-      font-size: 1.6rem;
-    }
-    .school.is-current .school-dates {
-      font-size: 2.25rem;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-    }
   }
 
   /* job scenes: a dark box with an animated svg drawing in it */

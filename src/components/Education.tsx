@@ -11,7 +11,7 @@ function splitDetail(detail: string) {
 // schools as their own section, stacked big cards, the newest one lit up in gold
 export default function Education() {
   return (
-    <section id="education" className="px-4 md:px-8 py-20 md:py-28">
+    <section id="education" className="px-4 md:px-8 py-14 md:py-20">
       <p data-reveal className="eyebrow">
         {site.experience.educationEyebrow}
       </p>
@@ -35,9 +35,9 @@ export default function Education() {
                 <h3 className="school-name">{s.school}</h3>
                 <p className="mt-2 text-lg md:text-xl leading-snug">{degree}</p>
                 {more && <p className="mt-1 text-base md:text-lg leading-snug text-blue-soft">{more}</p>}
+                {/* the dates, right under what I study */}
+                <p className="school-dates">{s.dates}</p>
               </div>
-              {/* the dates, big on the right */}
-              <p className="school-dates">{s.dates}</p>
             </article>
           )
         })}

@@ -139,8 +139,8 @@ export default function Hero({ ready }: { ready: boolean }) {
         )}
       </div>
 
-      {/* the headline, pitch and buttons, bottom left over the darkest part of the map */}
-      <div className="relative z-10 mt-auto pt-24 pb-6 md:pb-10 max-w-6xl">
+      {/* the headline, pitch and buttons, in the middle of the screen on the left over the darkest part of the map */}
+      <div className="relative z-10 my-auto pt-12 pb-6 md:pb-10 max-w-6xl">
         <p data-hero-fade className="eyebrow">
           {site.hero.subtitle.replace(/\.$/, '')}
         </p>

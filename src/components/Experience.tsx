@@ -76,7 +76,7 @@ export default function Experience() {
   )
 
   return (
-    <section ref={root} id="experience" className="px-4 md:px-8 py-20 md:py-28">
+    <section ref={root} id="experience" className="px-4 md:px-8 py-14 md:py-20">
       <p data-reveal className="eyebrow">
         {site.experience.eyebrow}
       </p>

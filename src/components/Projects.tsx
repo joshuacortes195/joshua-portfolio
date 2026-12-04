@@ -267,8 +267,9 @@ export default function Projects() {
   const [reading, setReading] = useState<Project | null>(null)
   // the star that opened things, focus goes back to it on close
   const opener = useRef<HTMLButtonElement | null>(null)
-  // true on wider screens, the map spreads its constellations out more
-  const [wide, setWide] = useState(true)
+  // how wide the map is, wider screens spread the constellations out more
+  const [width, setWidth] = useState(1200)
+  const wide = width >= 640
 
   // categories in the order set in the dashboard, plus one for github repos with no category
   const groups = useMemo(
@@ -298,7 +299,7 @@ export default function Projects() {
   useEffect(() => {
     const el = map.current
     if (!el) return
-    const watcher = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 640))
+    const watcher = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
     watcher.observe(el)
     return () => watcher.disconnect()
   }, [])
@@ -312,11 +313,11 @@ export default function Projects() {
   }
 
   const github = safeLink(site.github)
-  // the map gets taller when the constellations stack into more rows
-  const height = rows * (wide ? 310 : 240)
+  // about 4 by 3 on wide screens so the sky has room, and taller when constellations stack on a phone
+  const height = wide ? Math.max(rows * 310, Math.round(width * 0.75)) : rows * 240
 
   return (
-    <section id="projects" className="px-4 md:px-8 py-20 md:py-28">
+    <section id="projects" className="px-4 md:px-8 py-14 md:py-20">
       {/* headline with the github button next to it */}
       <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
