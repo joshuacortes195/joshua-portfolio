@@ -297,9 +297,98 @@ button, a, input, textarea {
     background: radial-gradient(ellipse at 60% 55%, rgb(18 32 64 / 0.85) 0%, rgb(5 7 12 / 0.9) 70%);
     overflow: hidden;
   }
-  .star-map > ul {
+  .star-sky > ul {
     position: absolute;
     inset: 0;
+  }
+  /* the window onto the sky, and the sky itself, which fills it on wide screens */
+  .star-view {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .star-sky {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  /* on a phone the map is a shorter window you drag around in any direction, like a map app */
+  .star-map.is-pan {
+    height: min(440px, 62svh);
+  }
+  .star-map.is-pan .star-view {
+    overflow: auto;
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+    cursor: grab;
+  }
+  .star-map.is-pan .star-view::-webkit-scrollbar {
+    display: none;
+  }
+  .star-map.is-pan .star-view:active {
+    cursor: grabbing;
+  }
+  /* on a phone the hint sits at the top so the markers have the bottom */
+  .star-map.is-pan .star-hint {
+    top: 0.75rem;
+    bottom: auto;
+    font-size: 11px;
+  }
+  .star-hint {
+    transition: opacity 0.4s;
+  }
+  .star-hint.is-gone {
+    opacity: 0;
+  }
+  /* the row of constellation markers along the bottom of the phone map */
+  .star-nav {
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    display: flex;
+    gap: 0.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .star-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .star-nav button {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--glass-edge);
+    background: rgb(5 7 12 / 0.75);
+    backdrop-filter: blur(8px);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    transition: color 0.25s, border-color 0.25s;
+  }
+  /* each marker's dot, it glows gold for the constellation you're looking at */
+  .star-nav button span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue-soft);
+    opacity: 0.5;
+    transition: background 0.25s, opacity 0.25s, box-shadow 0.25s;
+  }
+  .star-nav button.is-here {
+    color: #ffe9a8;
+    border-color: rgb(233 185 73 / 0.6);
+  }
+  .star-nav button.is-here span {
+    background: #ffe9a8;
+    opacity: 1;
+    box-shadow: 0 0 8px 2px rgb(233 185 73 / 0.7);
   }
   /* the faint twinkling stars behind everything */
   .star-dust {

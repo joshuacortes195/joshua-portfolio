@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { projects, type Project } from '../data/projects'
@@ -35,14 +35,15 @@ function asciiField(id: string) {
 // one star on the map, where it sits in percent of the map and how bright it is
 type Star = { project: Project; x: number; y: number; size: number; group: string }
 // one constellation: its name, where the name sits, and the lines between its stars
-type Cluster = { id: string; label: string; x: number; y: number; lines: [Star, Star][] }
+type Cluster = { id: string; label: string; x: number; y: number; cx: number; cy: number; lines: [Star, Star][] }
 
 // works out the whole map from the list of projects, so a new project just shows up in its category's constellation
-function layout(list: Project[], groups: { id: string; label: string }[], wide: boolean) {
+// fixed sets the number of columns, the phone uses it to lay a bigger sky out in a grid you drag around
+function layout(list: Project[], groups: { id: string; label: string }[], wide: boolean, fixed?: number) {
   const used = groups.filter(g => list.some(p => (p.category ?? GITHUB) === g.id))
   const count = Math.max(used.length, 1)
   // constellations are laid out in a grid, stacked one under another on a phone
-  const cols = wide ? (count <= 3 ? count : Math.ceil(count / 2)) : 1
+  const cols = fixed ? Math.min(fixed, count) : wide ? (count <= 3 ? count : Math.ceil(count / 2)) : 1
   const rows = Math.ceil(count / cols)
   const stars: Star[] = []
   const clusters: Cluster[] = []
@@ -76,7 +77,10 @@ function layout(list: Project[], groups: { id: string; label: string }[], wide: 
     // the name floats above the highest star
     const top = Math.min(...own.map(s => s.y))
     const left = Math.min(...own.map(s => s.x))
-    clusters.push({ id: g.id, label: g.label, x: Math.max(2, left - 2), y: Math.max(2, top - 9), lines })
+    // the middle of the constellation, where the map flies to when its marker is tapped
+    const mx = own.reduce((t, s) => t + s.x, 0) / own.length
+    const my = own.reduce((t, s) => t + s.y, 0) / own.length
+    clusters.push({ id: g.id, label: g.label, x: Math.max(2, left - 2), y: Math.max(2, top - 9), cx: mx, cy: my, lines })
     stars.push(...own)
   })
 
@@ -255,6 +259,8 @@ function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: F
 // projects as a star map: every project is a star, grouped into a constellation per category
 export default function Projects() {
   const map = useRef<HTMLDivElement>(null)
+  // the window you drag around on a phone
+  const view = useRef<HTMLDivElement>(null)
   // the hand-written projects, plus any repos tagged on github
   const [list, setList] = useState(projects)
   // the category picked in the filter row, or all of them
@@ -270,6 +276,14 @@ export default function Projects() {
   // how wide the map is, wider screens spread the constellations out more
   const [width, setWidth] = useState(1200)
   const wide = width >= 640
+  // on a phone the sky is bigger than its window and you drag around it like a map
+  const pan = !wide
+  // the constellation closest to the middle of the window, its marker lights up
+  const [here, setHere] = useState<string | null>(null)
+  // true once the phone map has been moved, the hint fades out then so it doesn't sit on the stars
+  const [looked, setLooked] = useState(false)
+  // set while the mouse is dragging the map, so letting go doesn't also open a star
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null)
 
   // categories in the order set in the dashboard, plus one for github repos with no category
   const groups = useMemo(
@@ -278,7 +292,7 @@ export default function Projects() {
   )
   const counted = groups.map(g => ({ ...g, count: list.filter(p => (p.category ?? GITHUB) === g.id).length })).filter(g => g.count > 0)
   const label = (id?: string) => groups.find(g => g.id === (id ?? GITHUB))?.label ?? 'GitHub'
-  const { stars, clusters, rows } = useMemo(() => layout(list, groups, wide), [list, groups, wide])
+  const { stars, clusters, rows } = useMemo(() => layout(list, groups, wide || pan, pan ? 2 : undefined), [list, groups, wide, pan])
   const hovered = stars.find(s => s.project.id === hover)
   const focused = focus ? list.find(p => p.id === focus.id) : undefined
 
@@ -313,8 +327,63 @@ export default function Projects() {
   }
 
   const github = safeLink(site.github)
-  // about 4 by 3 on wide screens so the sky has room, and taller when constellations stack on a phone
-  const height = wide ? Math.max(rows * 310, Math.round(width * 0.75)) : rows * 240
+  // about 4 by 3 on wide screens so the sky has room
+  const height = Math.max(rows * 310, Math.round(width * 0.75))
+  // on a phone the sky is two constellations across and a bit under two screens wide, the window shows part of it
+  const sky = { w: Math.max(Math.round(width * 1.85), 620), h: rows * 300 }
+
+  // works out which constellation is nearest the middle of the window
+  function track() {
+    const el = view.current
+    if (!el || !pan || !clusters.length) return
+    const mx = ((el.scrollLeft + el.clientWidth / 2) / sky.w) * 100
+    const my = ((el.scrollTop + el.clientHeight / 2) / sky.h) * 100
+    const near = clusters.reduce((a, b) => (Math.hypot(a.cx - mx, a.cy - my) <= Math.hypot(b.cx - mx, b.cy - my) ? a : b))
+    setHere(near.id)
+  }
+
+  // glides the window over to a constellation
+  function fly(id: string) {
+    const el = view.current
+    const c = clusters.find(k => k.id === id)
+    if (!el || !c) return
+    el.scrollTo({
+      left: (c.cx / 100) * sky.w - el.clientWidth / 2,
+      top: (c.cy / 100) * sky.h - el.clientHeight / 2,
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+    })
+  }
+
+  // lights up the first marker once the phone sky is drawn
+  useEffect(() => {
+    if (pan) track()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pan, sky.w, sky.h, clusters])
+
+  // dragging with a mouse moves the map too, touch already scrolls it on its own
+  function grab(e: PointerEvent<HTMLDivElement>) {
+    const el = view.current
+    if (!pan || !el || e.pointerType !== 'mouse') return
+    drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false }
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    const el = view.current
+    if (!d || !el) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (Math.abs(dx) + Math.abs(dy) > 5) d.moved = true
+    el.scrollLeft = d.left - dx
+    el.scrollTop = d.top - dy
+  }
+  // a drag that moved swallows the click at the end of it
+  function letGo(e: MouseEvent) {
+    if (drag.current?.moved) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    drag.current = null
+  }
 
   return (
     <section id="projects" className="px-4 md:px-8 py-14 md:py-20">
@@ -338,7 +407,11 @@ export default function Projects() {
             <button
               key={c.id}
               type="button"
-              onClick={() => setFilter(c.id)}
+              onClick={() => {
+                setFilter(c.id)
+                // on a phone picking a category also flies the map to it
+                if (pan && c.id !== ALL) fly(c.id)
+              }}
               aria-pressed={filter === c.id}
               aria-label={`${c.label}, ${c.count} ${c.count === 1 ? 'project' : 'projects'}`}
               className="pill filter-pill"
@@ -351,7 +424,22 @@ export default function Projects() {
       )}
 
       {/* the map itself */}
-      <div data-reveal ref={map} className="star-map mt-8" style={{ height }}>
+      <div data-reveal ref={map} className={`star-map mt-8 ${pan ? 'is-pan' : ''}`} style={pan ? undefined : { height }}>
+        {/* the window onto the sky, you drag it around on a phone */}
+        <div
+          ref={view}
+          className="star-view"
+          onScroll={() => {
+            track()
+            setLooked(true)
+          }}
+          onPointerDown={grab}
+          onPointerMove={move}
+          onPointerUp={() => drag.current && !drag.current.moved && (drag.current = null)}
+          onPointerLeave={() => (drag.current = null)}
+          onClickCapture={letGo}
+        >
+        <div className="star-sky" style={pan ? { width: sky.w, height: sky.h } : undefined}>
         {/* faint background stars */}
         <div className="star-dust" aria-hidden="true">
           {DUST.map((d, i) => (
@@ -420,10 +508,24 @@ export default function Projects() {
 
         {/* the little playing preview next to the star the mouse is on */}
         {hovered && !focus && <Peek key={hovered.project.id} star={hovered} />}
+        </div>
+        </div>
 
-        <p className="star-hint" aria-hidden="true">
-          {wide ? 'hover a star to watch it, click to pull it up' : 'tap a star to pull it up'}
+        <p className={`star-hint ${pan && looked ? 'is-gone' : ''}`} aria-hidden="true">
+          {wide ? 'hover a star to watch it, click to pull it up' : 'drag to look around, tap a star to pull it up'}
         </p>
+
+        {/* one marker per constellation on a phone, the one you're looking at is lit and tapping one flies there */}
+        {pan && clusters.length > 1 && (
+          <nav className="star-nav" aria-label="Jump to a category">
+            {clusters.map(c => (
+              <button key={c.id} type="button" onClick={() => fly(c.id)} aria-current={here === c.id ? 'location' : undefined} className={here === c.id ? 'is-here' : ''}>
+                <span aria-hidden="true" />
+                {c.label}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
 
       {/* the project pulled up big */}
