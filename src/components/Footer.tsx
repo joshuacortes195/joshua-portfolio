@@ -72,7 +72,7 @@ export default function Footer() {
   return (
     <footer id="contact" className="px-4 md:px-8 py-24 md:py-36">
       {/* keeps the contact contents in a centered column */}
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1200px] lg:max-w-none">
         {/* headline, centered over the card */}
         <p data-reveal className="eyebrow text-center">
           {site.contact.eyebrow}
@@ -82,7 +82,7 @@ export default function Footer() {
         </h2>
 
         {/* one narrow card: email and links on top, the form under them */}
-        <div className="glass mx-auto mt-10 md:mt-12 max-w-[40rem] rounded-[var(--radius-panel)] p-5 md:p-8">
+        <div className="glass mx-auto mt-10 md:mt-12 max-w-[40rem] lg:max-w-[52rem] rounded-[var(--radius-panel)] p-5 md:p-8">
           {/* email and social links */}
           <div data-reveal className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line pb-4">
             <a href={`mailto:${site.email}`} className="link inline-block py-2 min-h-11 text-lg md:text-xl font-semibold tracking-tight break-all">

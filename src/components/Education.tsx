@@ -13,7 +13,7 @@ export default function Education() {
   return (
     <section id="education" className="px-4 md:px-8 py-24 md:py-36">
       {/* keeps the section contents in a centered column */}
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1200px] lg:max-w-none">
         <p data-reveal className="eyebrow">
           {site.experience.educationEyebrow}
         </p>

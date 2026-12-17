@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { site } from '../data/site'
-import { projects } from '../data/projects'
+import { projects, type Project } from '../data/projects'
 import { gsap, SplitText, useGSAP, reducedMotion } from '../lib/motion'
 import { safeLink, sitePath } from '../lib/links'
 import { scrollToSection } from '../lib/scroll'
+import CoverFlow from './CoverFlow'
+import ProjectDetail from './ProjectDetail'
 
 // links shown across the top of the page
 const links = [
@@ -15,25 +17,17 @@ const links = [
 // the resume button only shows when the resume is a real file on this site
 const resume = sitePath(site.resume)
 
-// where each project sits in the preview panel, in percent, spread over its top half above the readout
-const SPOTS: [number, number][] = [[14, 11], [36, 22], [56, 9], [74, 19], [20, 31], [56, 31]]
-// the projects that get a spot: the first ones with a picture or a clip
-const PEAKS = projects.filter(p => p.media).slice(0, SPOTS.length)
-// how long the crosshair stays on each one, and how long it takes to get there
-const HOLD = 4200
-const TRAVEL = 1500
+// the projects in the hero's cover flow: the ones with a picture or a clip
+const SHOWN = projects.filter(p => p.media)
 
-// the opening screen: my name, with a crosshair that glides from project to project and locks on
+// the opening screen: my name and pitch, with a 3d cover flow of my projects beside it
 export default function Hero({ ready }: { ready: boolean }) {
   const root = useRef<HTMLElement>(null)
   const intro = useRef<gsap.core.Timeline | null>(null)
-  // the project the crosshair is on, and whether it has locked on yet
-  const [aim, setAim] = useState(0)
-  // the project the crosshair has locked onto, it only counts as locked while that's still the one aimed at
-  const [lockedOn, setLockedOn] = useState(-1)
-  const locked = lockedOn === aim
-  // set when the mouse picks a project, so the crosshair stays put for a bit
-  const paused = useRef(0)
+  // the project whose write-up is open from the cover flow, and the spot it grew from
+  const [reading, setReading] = useState<{ project: Project; from: { x: number; y: number } } | null>(null)
+  // the card that opened it, focus goes back there on close
+  const opener = useRef<HTMLElement | null>(null)
 
   // builds the entrance: headline words rise and un-blur, then the rest fades in
   useGSAP(
@@ -53,23 +47,6 @@ export default function Hero({ ready }: { ready: boolean }) {
     if (ready) intro.current?.play()
   }, [ready])
 
-  // moves the crosshair on to the next project every few seconds, locking on once it arrives
-  useEffect(() => {
-    if (PEAKS.length === 0) return
-    const lock = window.setTimeout(() => setLockedOn(aim), reducedMotion() ? 0 : TRAVEL)
-    const next = window.setTimeout(() => {
-      if (Date.now() < paused.current) return
-      setAim(a => (a + 1) % PEAKS.length)
-    }, HOLD)
-    return () => {
-      clearTimeout(lock)
-      clearTimeout(next)
-    }
-  }, [aim])
-
-  const target = PEAKS[aim]
-  const [x, y] = SPOTS[aim] ?? [0, 0]
-
   return (
     <section ref={root} id="top" className="relative min-h-svh flex flex-col px-4 md:px-8 pt-4 pb-10 overflow-hidden">
       {/* links across the top */}
@@ -88,55 +65,6 @@ export default function Hero({ ready }: { ready: boolean }) {
           ))}
         </ul>
       </nav>
-
-      {/* the projects as glowing points in the preview panel, the crosshair and its readout, wide screens only */}
-      <div className="survey glass hidden lg:block" aria-hidden="true">
-        {PEAKS.map((p, i) => (
-          <button
-            key={p.id}
-            type="button"
-            tabIndex={-1}
-            className={`survey-peak ${SPOTS[i][0] > 70 ? 'is-flipped' : ''}`}
-            style={{ left: `${SPOTS[i][0]}%`, top: `${SPOTS[i][1]}%` }}
-            onMouseEnter={() => {
-              paused.current = Date.now() + 6000
-              setAim(i)
-            }}
-          >
-            <i />
-            <span>{p.title.toUpperCase()}</span>
-          </button>
-        ))}
-
-        {/* the crosshair, it glides to the next point and a box snaps in when it locks */}
-        <div className={`survey-reticle ${locked ? 'is-locked' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}>
-          <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <circle cx="60" cy="60" r="56" strokeDasharray="4 8" />
-            <path d="M60 0v22M60 98v22M0 60h22M98 60h22" />
-          </svg>
-          <span className="survey-box" />
-        </div>
-
-        {/* the readout card for the locked project, with its clip playing */}
-        {target && (
-          <div
-            key={target.id}
-            className={`survey-read glass ${locked ? 'is-on' : ''}`}
-          >
-            {target.media?.kind === 'video' ? (
-              <video src={target.media.src} poster={target.media.poster} autoPlay muted loop playsInline preload="none" />
-            ) : (
-              target.media && <img src={target.media.src} alt="" />
-            )}
-            <div className="survey-read-top">
-              <span>project {String(aim + 1).padStart(2, '0')}</span>
-              <span>{site.projects.categories?.find(c => c.id === target.category)?.label ?? ''}</span>
-            </div>
-            <p className="survey-read-title">{target.title}</p>
-            {target.stat && <p className="survey-read-stat text-accent">{target.stat.split(' · ')[0]}</p>}
-          </div>
-        )}
-      </div>
 
       {/* the headline, pitch and buttons, in the middle of the screen on the left */}
       <div className="relative z-10 my-auto pt-12 pb-6 md:pb-10 max-w-6xl lg:max-w-[calc(52vw-2rem)]">
@@ -180,6 +108,28 @@ export default function Hero({ ready }: { ready: boolean }) {
           )}
         </div>
       </div>
+      {/* the cover flow of my projects: in its own glass panel on the right on wide screens, under the buttons on a phone */}
+      {SHOWN.length > 0 && (
+        <div data-hero-fade className="hero-flow glass">
+          <CoverFlow
+            projects={SHOWN}
+            onOpen={(project, from) => {
+              opener.current = document.activeElement as HTMLElement | null
+              setReading({ project, from })
+            }}
+          />
+        </div>
+      )}
+
+      {/* the full write-up for a project picked in the flow */}
+      {reading && (
+        <ProjectDetail
+          project={reading.project}
+          from={reading.from}
+          onClose={() => setReading(null)}
+          onClosed={() => opener.current?.focus({ preventScroll: true })}
+        />
+      )}
     </section>
   )
 }

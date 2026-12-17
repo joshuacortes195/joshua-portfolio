@@ -58,18 +58,18 @@ const TAN_HALF = Math.tan((25 * Math.PI) / 180)
 // zoom limits, in sky units from the middle of the sky, the min is close enough that one constellation can fill the window
 const DIST_MIN = 1000
 const DIST_START = 1750
-const DIST_MAX = 3000
+const DIST_MAX = 3800
 // the camera can't tip past this pitch, so the sky never flips over
 const PITCH_MAX = 1.36
 // radians the sky turns for each pixel dragged
-const DRAG_TURN = 0.00385
+const DRAG_TURN = 0.0027
 // how fast the inertia after a drag or key slows down, per second
 const FRICTION = 3
 // how hard an arrow key pushes, in radians per second, and how far it moves for people who ask for less motion
 const KEY_KICK = 0.8
 const KEY_STEP = 0.12
 // radians the sky turns for each unit of sideways wheel scroll
-const WHEEL_TURN = 0.00245
+const WHEEL_TURN = 0.0017
 // how fast the zoom eases toward where the wheel or keys set it
 const ZOOM_RATE = 8
 // how long a fly to a constellation or star takes, in ms
@@ -277,12 +277,12 @@ function frameFirst(sky: Sky, centre: P) {
   const h = view.clientHeight
   const m = Math.min(w, h)
   const focal = h / 2 / TAN_HALF
-  // the sky ball should project to about 1.8 times the smaller side, a ball of radius R at distance d spans f * R / sqrt(d^2 - R^2)
-  const back = (focal * LOOK_R) / (0.9 * m)
+  // the sky ball should project to about 1.2 times the smaller side so the whole chart reads at once, a ball of radius R at distance d spans f * R / sqrt(d^2 - R^2)
+  const back = (focal * LOOK_R) / (0.6 * m)
   const ball = Math.sqrt(LOOK_R * LOOK_R + back * back)
   // the first constellation keeps fitting inside the smaller side, so on a phone the camera never starts too close
   const len = Math.hypot(centre.x, centre.y, centre.z) || 1
-  const fit = len + (CLUSTER_R * focal) / (0.9 * m)
+  const fit = len + (CLUSTER_R * focal) / (0.6 * m)
   Object.assign(sky.cam, aimAt(centre))
   sky.cam.dist = sky.zoom = clamp(Math.max(ball, fit), DIST_MIN, DIST_MAX)
   sky.framed = true
@@ -1022,7 +1022,7 @@ export default function Projects() {
   return (
     <section id="projects" className="px-4 md:px-8 py-24 md:py-36">
       {/* keeps the projects in the same centered column as the other sections */}
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1200px] lg:max-w-none">
         {/* headline with the github button next to it */}
         <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div>
