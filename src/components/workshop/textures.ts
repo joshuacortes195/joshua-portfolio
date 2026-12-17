@@ -79,7 +79,7 @@ export function woodDark() {
   return t
 }
 
-// the round woven rug under the dog bed, rings of warm colors
+// the round woven rug in the middle of the floor, rings of warm colors
 export function rug() {
   return paint(512, 512, g => {
     const rings = ['#7a3b2e', '#c98a4b', '#5a2a22', '#d9b27c', '#6d3528', '#b5703f', '#4a2620']

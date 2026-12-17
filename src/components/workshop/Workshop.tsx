@@ -108,15 +108,20 @@ export default function Workshop({ groups, onOpen }: Props) {
                     const hi = host.clientWidth - w / 2 - 4
                     const x = Math.min(hi, Math.max(lo, s.x))
                     let y = Math.max(40, s.y)
-                    for (let tries = 0; s.on && tries < 4; tries++) {
-                      const hit = placed.find(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 34)
+                    // on a phone there's no room to stack plates, so one that would land on another waits until you turn toward it
+                    const small = host.clientWidth < 700
+                    const gap = small ? 28 : 34
+                    let on = s.on
+                    for (let tries = 0; on && tries < (small ? 1 : 4); tries++) {
+                      const hit = placed.find(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < gap)
                       if (!hit) break
-                      y = hit.y - 34
+                      if (small && id !== litRef.current) on = false
+                      else y = hit.y - gap
                     }
-                    if (s.on) placed.push({ x, y, w })
+                    if (on) placed.push({ x, y, w })
                     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
-                    el.style.opacity = s.on ? '1' : '0'
-                    el.style.visibility = s.on ? 'visible' : 'hidden'
+                    el.style.opacity = on ? '1' : '0'
+                    el.style.visibility = on ? 'visible' : 'hidden'
                   }
                 },
               },

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { arcade, bird, blackHoleFrame, bookshelf, box, desk, drone, laptop, lamp, mat, mazeFrame, mobile, monitor, plant, schnauzer, stringLights, tileBoard, tripodCamera, wallScreen, windowFrame, type Thing } from './models'
+import { arcade, bird, blackHoleFrame, bookshelf, box, desk, drone, laptop, lamp, mat, mazeFrame, mobile, monitor, plant, stringLights, tileBoard, tripodCamera, wallScreen, windowFrame, type Thing } from './models'
 import { glowDot, rug, woodFloor } from './textures'
 
 // what the room needs to know about each project: its picture and its clip
@@ -134,10 +134,6 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   const lights = stringLights(7.8)
   lights.group.position.set(0, 2.95, -2.44)
   scene.add(lights.group)
-  const dog = schnauzer()
-  dog.group.position.set(-0.3, 0, 0.55)
-  dog.group.rotation.y = -1.2
-  scene.add(dog.group)
 
   // ---------- light: a warm lamp on the desk, warm fill in the room, cool moonlight from the window ----------
   scene.add(new THREE.HemisphereLight(0xfff0e0, 0x2a1d14, 0.6))
@@ -208,9 +204,6 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
       })
     }
   }
-  // the dog can be patted too, it isn't a project
-  dog.group.traverse(o => (o.userData.id = 'dog'))
-  pickables.push(dog.group)
 
   // ---------- the clip that plays on the object you're pointing at ----------
   let playing: { id: string; video: HTMLVideoElement; tex: THREE.VideoTexture } | null = null
@@ -277,7 +270,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   // points the camera so it faces a spot in the room
   function face(p: THREE.Vector3) {
     const d = p.clone().sub(camera.position)
-    const base = LOOK.clone().sub(camera.position)
+    const base = LOOK.clone().setY(LOOK.y - drop).sub(camera.position)
     aim.yaw = clamp(Math.atan2(-d.x, -d.z) - Math.atan2(-base.x, -base.z), -yawMax(), yawMax())
     aim.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)) - Math.atan2(base.y, Math.hypot(base.x, base.z)), -0.15, 0.2)
     if (opts.still) Object.assign(now, aim)
@@ -309,7 +302,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     if (id === hovered) return
     hovered = id
     renderer.domElement.style.cursor = id ? 'pointer' : press ? 'grabbing' : 'grab'
-    events.onHover(id && id !== 'dog' ? id : null)
+    events.onHover(id)
     dirty = true
   }
 
@@ -343,8 +336,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     renderer.domElement.style.cursor = hovered ? 'pointer' : 'grab'
     if (!tap || e.type === 'pointercancel') return
     const id = pick(e.clientX, e.clientY)
-    if (id === 'dog') dog.pat()
-    else if (id) events.onOpen(id, e.clientX, e.clientY)
+    if (id) events.onOpen(id, e.clientX, e.clientY)
   }
   // leaving the canvas clears the highlight
   const leave = () => setHover(null)
@@ -357,6 +349,8 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   // ---------- size ----------
   // how much of the left side the index panel covers, the room's middle shifts right by half of it
   let inset = 0
+  // how far below the usual spot the camera looks, more on tall screens
+  let drop = 0
   function resize() {
     const w = host.clientWidth
     const h = host.clientHeight
@@ -367,6 +361,8 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     else camera.clearViewOffset()
     // narrow screens step back and widen the lens so the room still fits around you
     camera.fov = w / h < 1 ? 64 : 48
+    // tall phone screens look a little lower so the ceiling doesn't take the top third
+    drop = w / h < 1 ? 0.45 : 0
     camera.position.z = EYE.z + (w / h < 1 ? 1.1 : 0)
     camera.updateProjectionMatrix()
     dirty = true
@@ -394,22 +390,21 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     now.yaw += (aim.yaw - now.yaw) * k
     now.pitch += (aim.pitch - now.pitch) * k
     const turning = Math.abs(aim.yaw - now.yaw) + Math.abs(aim.pitch - now.pitch) > 0.0005
-    look.copy(LOOK).sub(camera.position)
+    look.copy(LOOK).setY(LOOK.y - drop).sub(camera.position)
     look.applyAxisAngle(new THREE.Vector3(0, 1, 0), now.yaw)
     const flat = Math.hypot(look.x, look.z)
     const pitch0 = Math.atan2(look.y, flat) + now.pitch
     look.set((look.x / flat) * Math.cos(pitch0), Math.sin(pitch0), (look.z / flat) * Math.cos(pitch0)).add(camera.position)
     camera.lookAt(look)
 
-    // the little loops: drone, mobile, bird, dog, string lights
+    // the little loops: drone, mobile, bird, string lights
     if (!opts.still) {
       things.forEach(({ thing }) => thing.tick?.(t))
-      dog.tick(t)
       lights.tick(t)
     }
 
     // the warm light glides to whatever is pointed at or picked in the index
-    const target = hovered && hovered !== 'dog' ? hovered : highlighted
+    const target = hovered ?? highlighted
     const p = target ? plateAt(target) : null
     if (p) lit.lerp(p.add(tmp.set(0, -0.15, 0.45)), spotLevel < 0.05 ? 1 : k)
     spot.position.copy(lit)
