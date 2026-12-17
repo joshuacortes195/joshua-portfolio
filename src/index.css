@@ -941,7 +941,7 @@ button, a, input, textarea {
   }
   .flow-stage {
     position: relative;
-    height: 290px;
+    height: 240px;
     perspective: 1100px;
     transform-style: preserve-3d;
     /* sideways drags turn the flow, up and down still scrolls the page */
