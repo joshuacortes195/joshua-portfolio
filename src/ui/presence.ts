@@ -34,7 +34,11 @@ export function useOriginFrom(trigger: RefObject<HTMLElement | null>, panel: Ref
     const p = panel.current;
     if (!mounted || !t || !p) return;
     const tb = t.getBoundingClientRect();
-    const pb = p.getBoundingClientRect();
+    // the pop in starts scaled down around its middle, so the middle is right but the size isn't. rebuild the real box from the middle and the layout size
+    const scaled = p.getBoundingClientRect();
+    const cx = scaled.left + scaled.width / 2;
+    const cy = scaled.top + scaled.height / 2;
+    const pb = { left: cx - p.offsetWidth / 2, top: cy - p.offsetHeight / 2 };
     // the button's middle, measured from the panel's top left corner
     const x = tb.left + tb.width / 2 - pb.left;
     const y = tb.top + tb.height / 2 - pb.top;

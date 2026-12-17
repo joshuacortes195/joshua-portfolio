@@ -384,7 +384,7 @@ function Dashboard({ token, onSignOut, onNotAllowed }: { token: string; onSignOu
           </p>
           <div className="flex gap-2">
             {dirty && !working && (
-              <HoldButton label="Hold to throw away unpublished changes" onConfirm={discard} className="pill">Discard</HoldButton>
+              <HoldButton label="Hold to discard unpublished changes" onConfirm={discard} className="pill">Discard</HoldButton>
             )}
             <ProgressButton onRun={handlePublish} workingLabel="Publishing…" className="pill pill-accent font-semibold disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed" disabled={!dirty || working}>Publish</ProgressButton>
           </div>
