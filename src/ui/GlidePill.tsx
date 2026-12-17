@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { animate, prefersReducedMotion } from "./interactions";
+import { glideFrames, type Box } from "./math";
 
 // props for the gliding pill
 type GlidePillProps = {
@@ -9,53 +10,27 @@ type GlidePillProps = {
   activeKey: string | number | null;
   // finds the active tab inside the host
   selector?: string;
-  // the pill's color classes, like "bg-cream"
+  // the pill's color classes, like "bg-[var(--ui-pill)]"
   className?: string;
 };
 
-// where the pill sits, in px inside the host
-type Box = { left: number; top: number; width: number; height: number };
-
-// the ease out curve, so the sampled keyframes feel like the rest of the kit
-const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
-
-// keyframes where the front edge gets there first and the back edge catches up
-// eslint-disable-next-line react-refresh/only-export-components
-export function glideFrames(from: Box, to: Box, steps = 16): Keyframe[] {
-  const total = 450;
-  const lead = 240;
-  const delay = 70;
-  const trail = 380;
-  const goingRight = to.left > from.left;
-  // the edge in front, and the edge behind
-  const fromFront = goingRight ? from.left + from.width : from.left;
-  const toFront = goingRight ? to.left + to.width : to.left;
-  const fromBack = goingRight ? from.left : from.left + from.width;
-  const toBack = goingRight ? to.left : to.left + to.width;
-  const frames: Keyframe[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const ms = (i / steps) * total;
-    const front = fromFront + (toFront - fromFront) * easeOut(ms / lead);
-    const back = fromBack + (toBack - fromBack) * easeOut((ms - delay) / trail);
-    const left = Math.min(front, back);
-    const top = from.top + (to.top - from.top) * easeOut(ms / lead);
-    const height = from.height + (to.height - from.height) * easeOut(ms / lead);
-    frames.push({ offset: i / steps, left: `${left}px`, width: `${Math.abs(front - back)}px`, top: `${top}px`, height: `${height}px` });
-  }
-  return frames;
-}
-
 // a pill that slides between tabs, the front edge moves first and the back edge catches up
-export function GlidePill({ hostRef, activeKey, selector = '[aria-selected="true"], [aria-current="page"], [aria-pressed="true"]', className = "bg-accent" }: GlidePillProps) {
+export function GlidePill({ hostRef, activeKey, selector = '[aria-selected="true"], [aria-current="page"], [aria-pressed="true"]', className = "bg-[var(--ui-pill)]" }: GlidePillProps) {
   const pill = useRef<HTMLSpanElement>(null);
   // where it was last, so the next move knows which way it's going
   const last = useRef<Box | null>(null);
+  // bumps once if the row wasn't ready on the first try
+  const [retry, setRetry] = useState(0);
 
   // measures the active tab and slides the pill there
   useLayoutEffect(() => {
     const host = hostRef.current;
     const el = pill.current;
-    if (!host || !el) return;
+    // the pill sits inside its own row, so on the first commit the row's ref can land after this runs. try again next frame
+    if (!host || !el) {
+      const f = requestAnimationFrame(() => setRetry((n) => n + 1));
+      return () => cancelAnimationFrame(f);
+    }
     // the pill measures from the host, so the host has to be the positioned parent
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     host.classList.add("glide-host");
@@ -90,7 +65,7 @@ export function GlidePill({ hostRef, activeKey, selector = '[aria-selected="true
     // the tabs themselves too, a font loading changes their width without resizing the row
     host.querySelectorAll(":scope > :not(.glide-pill)").forEach((tab) => ro?.observe(tab));
     return () => ro?.disconnect();
-  }, [hostRef, activeKey, selector]);
+  }, [hostRef, activeKey, selector, retry]);
 
   // sits behind the tabs, see .glide-pill in motion.css
   return <span ref={pill} aria-hidden="true" className={`glide-pill ${className}`} style={{ opacity: 0 }} />;

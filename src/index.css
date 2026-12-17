@@ -41,6 +41,8 @@
   --ui-accent: var(--accent);
   --ui-ink: var(--ink);
   --ui-danger: var(--danger);
+  --ui-pill: var(--accent);
+  --ui-muted: var(--ink-soft);
   /* the blue into gold gradient on the big words */
   --gold-gradient: linear-gradient(90deg, #4A8DFF 0%, #8FB6FF 45%, #E9B949 100%);
   color-scheme: dark;
