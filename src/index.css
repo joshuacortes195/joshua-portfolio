@@ -300,6 +300,347 @@ button, a, input, textarea {
     color: var(--accent);
   }
 
+  /* projects: the star map panel, a deep blue sky with the constellations on it */
+  .star-map {
+    position: relative;
+    /* close to the full content width and about three quarters of the screen tall */
+    width: 100%;
+    height: 75vh;
+    min-height: 520px;
+    margin-inline: auto;
+    border-radius: 1.5rem;
+    border: 1px solid var(--glass-edge);
+    background: radial-gradient(ellipse at 60% 55%, rgb(18 32 64 / 0.85) 0%, rgb(5 7 12 / 0.9) 70%);
+    overflow: hidden;
+  }
+  /* on a phone the map leaves room above and below it to scroll the page */
+  @media (max-width: 639px) {
+    .star-map {
+      height: 66svh;
+    }
+  }
+  .star-sky > ul {
+    position: absolute;
+    inset: 0;
+  }
+  /* the window onto the 3d sky, it never scrolls, the stars are moved by the paint instead */
+  .star-view {
+    position: absolute;
+    inset: 0;
+    /* its own stacking so the stars sort by depth inside it */
+    isolation: isolate;
+    overflow: hidden;
+    overflow: clip;
+    /* every swipe on the map turns the sky, the page only scrolls from outside it */
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    outline-offset: -4px;
+  }
+  .star-view:active {
+    cursor: grabbing;
+  }
+  .star-view:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -4px;
+  }
+  /* the layer the stars, lines and names sit on, it covers the whole window */
+  .star-sky {
+    position: absolute;
+    inset: 0;
+  }
+  /* edge pills: a small tag on the window edge for each constellation that's off screen */
+  .star-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-edge);
+    /* dense tint with a blur so a pill still reads on top of a star name */
+    background: rgb(3 5 10 / 0.92);
+    backdrop-filter: blur(10px);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  /* the tap area runs 8px past the pill on every side, so it's still 44px tall */
+  .star-pill::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+  /* the hidden attribute has to win over the display above */
+  .star-pill[hidden] {
+    display: none;
+  }
+  .star-pill:hover {
+    color: var(--ink);
+    border-color: var(--accent);
+  }
+  /* the arrow on each pill, it turns to face its constellation */
+  .star-pill-arrow {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+  /* the coordinate readout in the corner, mono digits that roll like an odometer */
+  .star-odo {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 2;
+    padding: 0.4rem 0.65rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--glass-edge);
+    background: rgb(5 7 12 / 0.75);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1em;
+    letter-spacing: 0;
+    white-space: nowrap;
+    color: var(--blue-soft);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .star-odo-line {
+    white-space: nowrap;
+  }
+  .star-odo-sign {
+    display: inline-block;
+    width: 1ch;
+    text-align: center;
+  }
+  /* one digit wheel, exactly one character wide: only one digit shows, the strip behind it slides */
+  .star-odo-wheel {
+    display: inline-block;
+    vertical-align: top;
+    width: 1ch;
+    height: 1em;
+    overflow: hidden;
+  }
+  .star-odo-strip {
+    display: block;
+    transition: transform 0.45s var(--ease-out);
+    will-change: transform;
+  }
+  .star-odo-strip > span {
+    display: block;
+    height: 1em;
+    line-height: 1em;
+    text-align: center;
+  }
+  /* the digits swap without rolling for people who ask for less motion */
+  @media (prefers-reduced-motion: reduce) {
+    .star-odo-strip {
+      transition: none;
+    }
+  }
+  .star-hint {
+    transition: opacity 0.4s;
+  }
+  .star-hint.is-gone {
+    opacity: 0;
+  }
+  /* the faint specks behind everything, a canvas the paint draws on */
+  .star-dust {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* constellation lines, thin and blue */
+  .star-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .star-lines line {
+    stroke: var(--blue-soft);
+    stroke-opacity: 0.35;
+    stroke-width: 1;
+    transition: stroke-opacity 0.3s;
+  }
+  .star-lines line.is-dim {
+    stroke-opacity: 0.06;
+  }
+  /* each constellation's name in small blue caps */
+  /* each constellation's name sits centred just above its highest star, the same gap at every size */
+  .star-group {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: var(--a, 1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--blue);
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .star-group.is-dim {
+    opacity: calc(var(--a, 1) * 0.2);
+  }
+  /* a name that would collide or run off the edge fades out, hovering or focusing its star brings it back */
+  .star-group.is-quiet,
+  .star-group.is-quiet.is-dim {
+    opacity: 0;
+  }
+  .star.is-quiet b {
+    opacity: 0;
+  }
+  .star.is-quiet:hover b,
+  .star.is-quiet:focus-visible b {
+    opacity: 1;
+  }
+  /* a star: a glowing dot with a ring pulsing out of it and the project's name beside it */
+  .star {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    /* the depth brightness is set by the paint, the dim state multiplies it */
+    opacity: var(--a, 1);
+    transition: opacity 0.3s;
+  }
+  /* a star behind the camera is hidden, and that also takes it out of the tab order */
+  .star[hidden] {
+    display: none;
+  }
+  /* the glowing dot, sized by its depth through the scale set by the paint */
+  .star i {
+    display: block;
+    border-radius: 50%;
+    background: #ffe9a8;
+    box-shadow: 0 0 14px 4px rgb(233 185 73 / 0.7), 0 0 40px 10px rgb(233 185 73 / 0.25);
+    transform: scale(var(--k, 1));
+    transition: scale 0.2s var(--ease-out);
+  }
+  /* a hovered or focused star grows a little on top of its depth size */
+  .star:hover i,
+  .star:focus-visible i {
+    scale: 1.6;
+  }
+  /* keyboard focus ring around the star's tap area */
+  .star:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+  .star b {
+    position: absolute;
+    left: 34px;
+    top: 50%;
+    translate: 0 -50%;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: #cfd8e6;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .star.is-flipped b {
+    left: auto;
+    right: 34px;
+  }
+  .star-ring {
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1px solid rgb(233 185 73 / 0.5);
+    animation: star-ring 2.4s ease-out infinite;
+  }
+  .star.is-dim {
+    opacity: calc(var(--a, 1) * 0.2);
+  }
+  /* on a phone the names get smaller so neighbours don't run into each other */
+  @media (max-width: 639px) {
+    .star b {
+      font-size: 10px;
+      left: 28px;
+      max-width: 9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .star.is-flipped b {
+      right: 28px;
+    }
+  }
+  /* the little card that plays a project's clip next to its star */
+  .star-peek {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 5000;
+    width: 21rem;
+    padding: 0.5rem;
+    border-radius: 1rem;
+    background: rgb(12 16 26 / 0.95);
+    border: 1px solid rgb(233 185 73 / 0.5);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+    animation: peek-in 0.2s var(--ease-out);
+  }
+  /* a peek behind the camera is hidden */
+  .star-peek[hidden] {
+    display: none;
+  }
+  .star-peek-screen {
+    position: relative;
+    aspect-ratio: 1280 / 692;
+    border-radius: 0.6rem;
+    overflow: hidden;
+    background: #000;
+  }
+  .star-peek-screen > video,
+  .star-peek-screen > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .star-peek-screen .bay-nosignal pre {
+    font-size: 7px;
+  }
+  .star-hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.75rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-soft);
+    pointer-events: none;
+  }
+
+  /* on a phone the hint sits at the top so the readout and pills have the bottom */
+  @media (max-width: 639px) {
+    .star-hint {
+      top: 0.75rem;
+      bottom: auto;
+      font-size: 11px;
+    }
+  }
+
   /* the project pulled up big: a dark sheet over the page with the card in the middle */
   .focus-backdrop {
     position: fixed;
@@ -789,6 +1130,21 @@ button, a, input, textarea {
     }
   }
 
+
+  /* project filter: the picked category is filled in */
+  .filter-pill {
+    gap: 0.5rem;
+    padding: 0 1rem;
+  }
+  .filter-pill[aria-pressed='true'] {
+    color: var(--paper);
+  }
+  /* project filter: the small number after the name, a bit quieter */
+  .filter-count {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    opacity: 0.7;
+  }
 
   /* stat line: the numbers sit in a row and wrap as whole bits, never in the middle of one */
   .stat-line {
@@ -1303,5 +1659,21 @@ html.cv-cursor :is(input, textarea) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes star-ring {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes peek-in {
+  from {
+    opacity: 0;
   }
 }

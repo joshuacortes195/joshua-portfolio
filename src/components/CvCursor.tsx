@@ -58,7 +58,7 @@ export default function CvCursor() {
     let mouseY = -100
     let target: HTMLElement | null = null
     let seen = false
-    // the grab state over the workshop room, and whether the mouse button is held down
+    // the grab state over the empty star map, and whether the mouse button is held down
     let grab: 'off' | 'grab' | 'grabbing' = 'off'
     let held = false
 
@@ -77,8 +77,8 @@ export default function CvCursor() {
     function detect() {
       const under = document.elementFromPoint(mouseX, mouseY)
       const next = under?.closest<HTMLElement>(TARGETS) ?? null
-      // over the workshop room the ring says grab, or grabbing while the button is held
-      const onMap = !next && Boolean(under?.closest('.room-stage'))
+      // over empty map space (not a star) the ring says grab, or grabbing while the button is held
+      const onMap = !next && Boolean(under?.closest('.star-view'))
       const mode = onMap ? (held ? 'grabbing' : 'grab') : 'off'
       if (mode !== grab) {
         grab = mode
@@ -136,7 +136,7 @@ export default function CvCursor() {
       place()
     }
 
-    // pressing on the room switches the ring to grabbing until the button comes back up
+    // pressing on the empty map switches the ring to grabbing until the button comes back up
     function onDown(e: PointerEvent) {
       if (e.pointerType !== 'mouse') return
       held = true
