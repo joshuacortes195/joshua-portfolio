@@ -50,7 +50,7 @@ export default function Header() {
           aria-expanded={open}
           aria-controls="site-menu"
           data-magnetic
-          className="on-ink pill bg-card text-card-ink border-card-ink/40 hover:bg-accent hover:text-on-accent hover:border-accent"
+          className="glass on-ink pill bg-card text-card-ink border-card-ink/40 hover:bg-accent hover:text-on-accent hover:border-accent"
         >
           <IconSwap swapKey={open ? 'close' : 'menu'}>{open ? 'Close' : 'Menu'}</IconSwap>
         </button>

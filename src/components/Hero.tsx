@@ -90,7 +90,7 @@ export default function Hero({ ready }: { ready: boolean }) {
       </nav>
 
       {/* the projects as glowing points on the map, the crosshair and its readout, wide screens only */}
-      <div className="survey hidden lg:block" aria-hidden="true">
+      <div className="survey glass hidden lg:block" aria-hidden="true">
         {PEAKS.map((p, i) => (
           <button
             key={p.id}
@@ -122,7 +122,12 @@ export default function Hero({ ready }: { ready: boolean }) {
           <div
             key={target.id}
             className={`survey-read glass ${locked ? 'is-on' : ''}`}
-            style={{ left: x > 75 ? `calc(${x}% - 22rem)` : `calc(${x}% + 4.5rem)` }}
+            style={{
+              // the card sits right of the point, or left of it near the panel edge, and never runs past the panel
+              left: x > 75
+                ? `max(0px, calc(${x}% - min(22rem, 70%)))`
+                : `min(calc(${x}% + 4.5rem), calc(100% - min(22rem, 70%)))`,
+            }}
           >
             {target.media?.kind === 'video' ? (
               <video src={target.media.src} poster={target.media.poster} autoPlay muted loop playsInline preload="none" />
@@ -134,13 +139,13 @@ export default function Hero({ ready }: { ready: boolean }) {
               <span>{site.projects.categories?.find(c => c.id === target.category)?.label ?? ''}</span>
             </div>
             <p className="survey-read-title">{target.title}</p>
-            {target.stat && <p className="survey-read-stat gold-text">{target.stat.split(' · ')[0]}</p>}
+            {target.stat && <p className="survey-read-stat text-accent">{target.stat.split(' · ')[0]}</p>}
           </div>
         )}
       </div>
 
       {/* the headline, pitch and buttons, in the middle of the screen on the left over the darkest part of the map */}
-      <div className="relative z-10 my-auto pt-12 pb-6 md:pb-10 max-w-6xl">
+      <div className="relative z-10 my-auto pt-12 pb-6 md:pb-10 max-w-6xl lg:max-w-[calc(52vw-2rem)]">
         <p data-hero-fade className="eyebrow">
           {site.hero.subtitle.replace(/\.$/, '')}
         </p>

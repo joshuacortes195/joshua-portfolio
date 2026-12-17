@@ -77,24 +77,26 @@ export default function Experience() {
   )
 
   return (
-    <section ref={root} id="experience" className="px-4 md:px-8 py-14 md:py-20">
-      <p data-reveal className="eyebrow">
-        {site.experience.eyebrow}
-      </p>
-      <h2 data-reveal className="display section-title mt-3">
-        {site.experience.title}
-      </h2>
+    <section ref={root} id="experience" className="px-4 md:px-8 py-24 md:py-36">
+      {/* keeps the section contents in a centered column */}
+      <div className="mx-auto max-w-[1200px]">
+        <p data-reveal className="eyebrow">
+          {site.experience.eyebrow}
+        </p>
+        <h2 data-reveal className="display section-title mt-3">
+          {site.experience.title}
+        </h2>
 
-      {/* the jobs down a timeline, newest first */}
-      <div className="timeline mt-10 md:mt-14">
-        <span className="timeline-line" aria-hidden="true">
-          <span className="timeline-fill" />
-        </span>
-        {jobs.map((job, i) => (
-          <JobCard key={i} job={job} startOpen={false} />
-        ))}
+        {/* the jobs down a timeline, newest first */}
+        <div className="timeline mt-10 md:mt-14">
+          <span className="timeline-line" aria-hidden="true">
+            <span className="timeline-fill" />
+          </span>
+          {jobs.map((job, i) => (
+            <JobCard key={i} job={job} startOpen={false} />
+          ))}
+        </div>
       </div>
-
     </section>
   )
 }
