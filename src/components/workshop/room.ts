@@ -5,7 +5,7 @@ import { glowDot, rug, woodFloor } from './textures'
 // what the room needs to know about each project: its picture and its clip
 export type RoomMedia = { poster?: string; video?: string }
 // where a name plate lands on the screen this frame, or hidden when it's off to the side
-export type PlateSpot = { x: number; y: number; on: boolean }
+type PlateSpot = { x: number; y: number; on: boolean }
 
 type Events = {
   // the pointer moved onto a project object, or off all of them
@@ -64,7 +64,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
   renderer.shadowMap.enabled = rich
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.domElement.className = 'room-canvas'
   renderer.domElement.setAttribute('aria-hidden', 'true')
   host.appendChild(renderer.domElement)
@@ -170,6 +170,10 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
 
   // ---------- the projects ----------
   const loader = new THREE.TextureLoader()
+  // each project's picture once loaded, a screen goes back to it when its clip stops
+  const posters = new Map<string, THREE.Texture>()
+  // set once the room is torn down, late loads clean up after themselves
+  let gone = false
   const things = new Map<string, { thing: Thing; plate: THREE.Vector3 }>()
   const pickables: THREE.Object3D[] = []
   for (const p of PLACES) {
@@ -188,11 +192,19 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     if (s && poster) {
       const aspect = (s.geometry.parameters.width || 1) / (s.geometry.parameters.height || 1)
       loader.load(poster, t => {
+        // the room may have closed while the picture was loading
+        if (gone) return t.dispose()
         t.colorSpace = THREE.SRGBColorSpace
         cover(t, aspect)
-        s.material.map = t
-        s.material.needsUpdate = true
+        posters.set(p.id, t)
+        // a clip already playing keeps the screen, the picture comes back when it stops
+        if (playing?.id !== p.id) {
+          s.material.map = t
+          s.material.needsUpdate = true
+        }
         dirty = true
+      }, undefined, () => {
+        // a missing picture just leaves the screen blank
       })
     }
   }
@@ -201,7 +213,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   pickables.push(dog.group)
 
   // ---------- the clip that plays on the object you're pointing at ----------
-  let playing: { id: string; video: HTMLVideoElement; tex: THREE.VideoTexture; before: THREE.Texture | null } | null = null
+  let playing: { id: string; video: HTMLVideoElement; tex: THREE.VideoTexture } | null = null
   function play(id: string | null) {
     if (playing?.id === id) return
     if (playing) {
@@ -211,7 +223,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
       playing.video.load()
       playing.tex.dispose()
       if (s) {
-        s.material.map = playing.before
+        s.material.map = posters.get(playing.id) ?? null
         s.material.needsUpdate = true
       }
       playing = null
@@ -241,7 +253,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
         tex.offset.y = (1 - tex.repeat.y) / 2
       }
     })
-    playing = { id, video, tex, before: s.material.map }
+    playing = { id, video, tex }
     video.play().then(
       () => {
         if (playing?.video !== video) return
@@ -265,7 +277,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
   // points the camera so it faces a spot in the room
   function face(p: THREE.Vector3) {
     const d = p.clone().sub(camera.position)
-    const base = LOOK.clone().sub(EYE)
+    const base = LOOK.clone().sub(camera.position)
     aim.yaw = clamp(Math.atan2(-d.x, -d.z) - Math.atan2(-base.x, -base.z), -yawMax(), yawMax())
     aim.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)) - Math.atan2(base.y, Math.hypot(base.x, base.z)), -0.15, 0.2)
     if (opts.still) Object.assign(now, aim)
@@ -292,6 +304,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     return (hit?.object.userData.id as string | undefined) ?? null
   }
 
+  // marks what the pointer is on, the cursor and the page's highlight follow
   function setHover(id: string | null) {
     if (id === hovered) return
     hovered = id
@@ -333,6 +346,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     if (id === 'dog') dog.pat()
     else if (id) events.onOpen(id, e.clientX, e.clientY)
   }
+  // leaving the canvas clears the highlight
   const leave = () => setHover(null)
   renderer.domElement.addEventListener('pointerdown', down)
   renderer.domElement.addEventListener('pointerleave', leave)
@@ -422,6 +436,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
     // keeps going while something moves, otherwise waits for the next change
     if (visible && (!opts.still || turning || lightMoving || playing)) raf = requestAnimationFrame(frame)
   }
+  // starts the frame loop again if it had stopped
   function kick() {
     if (visible && !raf) {
       clock.update()
@@ -472,6 +487,7 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
       kick()
     },
     dispose() {
+      gone = true
       cancelAnimationFrame(raf)
       window.clearInterval(poll)
       sizer.disconnect()
@@ -491,6 +507,8 @@ export function createRoom(host: HTMLElement, media: Record<string, RoomMedia>, 
         })
       })
       renderer.dispose()
+      // hands the webgl context back right away instead of waiting for cleanup
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     },
   }

@@ -179,7 +179,9 @@ export default function Projects() {
     const all = [...(site.projects.categories ?? []).filter(c => c.label.trim() !== ''), { id: GITHUB, label: 'GitHub' }]
     return all.map(g => ({ ...g, projects: list.filter(p => (p.category ?? GITHUB) === g.id) })).filter(g => g.projects.length > 0)
   }, [list])
+  // a category's name from its id
   const label = (id?: string) => groups.find(g => g.id === (id ?? GITHUB))?.label ?? 'GitHub'
+  // the project that's pulled up, if any
   const focused = focus ? list.find(p => p.id === focus.id) : undefined
 
   // adds the tagged github repos to the index, the page works fine without them
@@ -195,6 +197,7 @@ export default function Projects() {
     }
   }, [])
 
+  // the github button only shows for a real link
   const github = safeLink(site.github)
 
   return (

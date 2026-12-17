@@ -2,7 +2,7 @@
 /* the interaction kit: press pulse, glide pill, mask reveals, staged focus */
 @import "./ui/motion.css";
 
-/* design tokens for the whole site: midnight gold, near black with deep blue map lines and gold */
+/* design tokens for the whole site: midnight gold, near black glass with blue and gold */
 :root {
   --paper: #05070C;
   --ink: #EEF2F8;
@@ -19,11 +19,10 @@
   --case-shade: #121826;
   --case-hi: #2A3550;
   --case-edge: #020306;
-  /* cards and the words on them, frosted glass over the map */
+  /* cards and the words on them, frosted glass over the backdrop */
   --card-bg: rgb(16 22 36 / 0.55);
   --card-ink: #EEF2F8;
   --card-mute: #A9B4C6;
-  --glass: rgb(255 255 255 / 0.04);
   /* glass tokens: light fill, dense fill for reading text, edge line, top highlight, drop shadow */
   --glass-bg: rgb(255 255 255 / 0.045);
   --glass-strong: rgb(16 22 36 / 0.66);
@@ -77,7 +76,7 @@
 
 /* base page look */
 html {
-  /* the map canvas sits behind everything, this is what shows before it draws */
+  /* the page color under the backdrop glows */
   background-color: var(--paper);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -159,7 +158,7 @@ button, a, input, textarea {
 
 /* our own classes, kept in a layer so tailwind utilities still win */
 @layer components {
-  /* frosted glass panel over the map, light sheen on top and a soft shadow under */
+  /* frosted glass panel, light sheen on top and a soft shadow under */
   .glass {
     background:
       linear-gradient(160deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.01) 45%),
@@ -568,8 +567,7 @@ button, a, input, textarea {
     animation: scene-toast 5s ease-out infinite;
   }
 
-  /* hero: the survey layer with the project points, crosshair and readout */
-  /* the map readout on wide screens: its own glass panel on the right side of the hero */
+  /* hero: the project points, crosshair and readout, in their own glass panel on the right on wide screens */
   .survey {
     position: absolute;
     left: 58%;
@@ -637,10 +635,12 @@ button, a, input, textarea {
     transform: none;
   }
   /* the readout card inside the survey panel, never wider than the panel */
+  /* the readout docks in the bottom corner of the panel, under the points */
   .survey-read {
     position: absolute;
-    top: 5.5rem;
-    width: min(22rem, 70%);
+    right: 1.25rem;
+    bottom: 1.25rem;
+    width: min(24rem, calc(100% - 2.5rem));
     padding: 0.75rem;
     border-radius: 1.1rem;
     opacity: 0;
@@ -702,15 +702,6 @@ button, a, input, textarea {
     }
   }
 
-  /* smaller mono line under the hero headline */
-  .hero-sub {
-    margin-top: 0.5em;
-    font-family: var(--font-mono);
-    font-size: clamp(1.25rem, 3.2vw, 3rem);
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
-  }
 
   /* size of section headlines */
   .section-title {
@@ -763,6 +754,11 @@ button, a, input, textarea {
       color 0.15s ease;
   }
 
+  /* a faint glass fill so plain outline pills read on any background, glass pills keep their own */
+  .pill:where(:not(.glass, .pill-accent)) {
+    background-color: var(--glass-bg);
+  }
+
   /* filled blue pill, the main action */
   .pill-accent {
     background: var(--accent);
@@ -793,20 +789,6 @@ button, a, input, textarea {
     }
   }
 
-  /* project filter: the picked category is filled in */
-  .filter-pill {
-    gap: 0.5rem;
-    padding: 0 1rem;
-  }
-  .filter-pill[aria-pressed='true'] {
-    color: var(--paper);
-  }
-  /* project filter: the small number after the name, a bit quieter */
-  .filter-count {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    opacity: 0.7;
-  }
 
   /* stat line: the numbers sit in a row and wrap as whole bits, never in the middle of one */
   .stat-line {
@@ -1200,11 +1182,11 @@ button, a, input, textarea {
     opacity: 1;
   }
 
-  /* cursor: grab label over the empty map, shows the same tag as a detection */
+  /* cursor: grab label over the workshop room, shows the same tag as a detection */
   .cv-box.is-grab .cv-tag {
     opacity: 1;
   }
-  /* cursor: ring turns solid white while the mouse is held down on the map */
+  /* cursor: ring turns solid white while the mouse is held down on the room */
   .cv-box.is-grabbing {
     border-color: var(--ink);
   }
@@ -1217,7 +1199,7 @@ button, a, input, textarea {
   }
 }
 
-/* fade for the sheet behind the open menu */
+/* the hero crosshair turning */
 @keyframes spin {
   to {
     rotate: 360deg;
@@ -1301,13 +1283,6 @@ button, a, input, textarea {
 }
 
 @keyframes backdrop-in {
-  from {
-    opacity: 0;
-  }
-}
-
-/* fade for the wheel when its cards change */
-@keyframes wheel-in {
   from {
     opacity: 0;
   }

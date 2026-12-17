@@ -26,7 +26,7 @@ export function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y
 }
 
 // a cylinder standing up, its bottom at y
-export function cyl(rTop: number, rBot: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 20) {
+function cyl(rTop: number, rBot: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 20) {
   const c = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), m)
   c.position.set(x, y + h / 2, z)
   c.castShadow = c.receiveShadow = true
@@ -34,7 +34,7 @@ export function cyl(rTop: number, rBot: number, h: number, m: THREE.Material, x 
 }
 
 // a ball, squashed or stretched by the scale
-export function ball(r: number, m: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+function ball(r: number, m: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
   const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), m)
   s.position.set(x, y, z)
   s.scale.set(sx, sy, sz)
@@ -50,7 +50,7 @@ export function screen(w: number, h: number) {
 }
 
 // a stick between two points, for tripod legs, lamp arms and the mobile strings
-export function stick(a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) {
+function stick(a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material) {
   const len = a.distanceTo(b)
   const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), m)
   s.position.copy(a).add(b).multiplyScalar(0.5)

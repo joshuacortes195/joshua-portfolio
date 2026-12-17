@@ -15,15 +15,15 @@ const links = [
 // the resume button only shows when the resume is a real file on this site
 const resume = sitePath(site.resume)
 
-// where each project sits on the map, in percent of the hero, kept up and to the right of the headline
-const SPOTS: [number, number][] = [[50, 14], [66, 24], [84, 12], [92, 32], [78, 44], [94, 58]]
+// where each project sits in the preview panel, in percent, spread over its top half above the readout
+const SPOTS: [number, number][] = [[14, 11], [36, 22], [56, 9], [74, 19], [20, 31], [56, 31]]
 // the projects that get a spot: the first ones with a picture or a clip
 const PEAKS = projects.filter(p => p.media).slice(0, SPOTS.length)
 // how long the crosshair stays on each one, and how long it takes to get there
 const HOLD = 4200
 const TRAVEL = 1500
 
-// the opening screen: my name over the map, with a crosshair that glides from project to project and locks on
+// the opening screen: my name, with a crosshair that glides from project to project and locks on
 export default function Hero({ ready }: { ready: boolean }) {
   const root = useRef<HTMLElement>(null)
   const intro = useRef<gsap.core.Timeline | null>(null)
@@ -89,14 +89,14 @@ export default function Hero({ ready }: { ready: boolean }) {
         </ul>
       </nav>
 
-      {/* the projects as glowing points on the map, the crosshair and its readout, wide screens only */}
+      {/* the projects as glowing points in the preview panel, the crosshair and its readout, wide screens only */}
       <div className="survey glass hidden lg:block" aria-hidden="true">
         {PEAKS.map((p, i) => (
           <button
             key={p.id}
             type="button"
             tabIndex={-1}
-            className={`survey-peak ${SPOTS[i][0] > 80 ? 'is-flipped' : ''}`}
+            className={`survey-peak ${SPOTS[i][0] > 70 ? 'is-flipped' : ''}`}
             style={{ left: `${SPOTS[i][0]}%`, top: `${SPOTS[i][1]}%` }}
             onMouseEnter={() => {
               paused.current = Date.now() + 6000
@@ -122,12 +122,6 @@ export default function Hero({ ready }: { ready: boolean }) {
           <div
             key={target.id}
             className={`survey-read glass ${locked ? 'is-on' : ''}`}
-            style={{
-              // the card sits right of the point, or left of it near the panel edge, and never runs past the panel
-              left: x > 75
-                ? `max(0px, calc(${x}% - min(22rem, 70%)))`
-                : `min(calc(${x}% + 4.5rem), calc(100% - min(22rem, 70%)))`,
-            }}
           >
             {target.media?.kind === 'video' ? (
               <video src={target.media.src} poster={target.media.poster} autoPlay muted loop playsInline preload="none" />
@@ -144,7 +138,7 @@ export default function Hero({ ready }: { ready: boolean }) {
         )}
       </div>
 
-      {/* the headline, pitch and buttons, in the middle of the screen on the left over the darkest part of the map */}
+      {/* the headline, pitch and buttons, in the middle of the screen on the left */}
       <div className="relative z-10 my-auto pt-12 pb-6 md:pb-10 max-w-6xl lg:max-w-[calc(52vw-2rem)]">
         <p data-hero-fade className="eyebrow">
           {site.hero.subtitle.replace(/\.$/, '')}

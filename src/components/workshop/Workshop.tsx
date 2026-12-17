@@ -33,6 +33,10 @@ export default function Workshop({ groups, onOpen }: Props) {
   const [hover, setHover] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
 
+  // each plate's measured width, cleared when the window resizes
+  const widths = useRef<Record<string, number>>({})
+  // how much of the room's left side the index covers, plates stay clear of it
+  const insetRef = useRef(0)
   // the plate that's lit up, the overlap nudging leaves it in place
   const litRef = useRef<string | null>(null)
   useEffect(() => {
@@ -97,15 +101,20 @@ export default function Workshop({ groups, onOpen }: Props) {
                     const el = plates.current[id]
                     const s = spots[id]
                     if (!el) continue
-                    const w = el.offsetWidth + 6
-                    let y = s.y
+                    // plate widths are measured once and kept, reading them every frame is slow
+                    const w = (widths.current[id] ??= el.offsetWidth + 6)
+                    // keeps the plate inside the room and clear of the index panel
+                    const lo = insetRef.current + w / 2 + 4
+                    const hi = host.clientWidth - w / 2 - 4
+                    const x = Math.min(hi, Math.max(lo, s.x))
+                    let y = Math.max(40, s.y)
                     for (let tries = 0; s.on && tries < 4; tries++) {
-                      const hit = placed.find(q => Math.abs(q.x - s.x) < (q.w + w) / 2 && Math.abs(q.y - y) < 34)
+                      const hit = placed.find(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 34)
                       if (!hit) break
                       y = hit.y - 34
                     }
-                    if (s.on) placed.push({ x: s.x, y, w })
-                    el.style.transform = `translate(${s.x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
+                    if (s.on) placed.push({ x, y, w })
+                    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
                     el.style.opacity = s.on ? '1' : '0'
                     el.style.visibility = s.on ? 'visible' : 'hidden'
                   }
@@ -114,7 +123,8 @@ export default function Workshop({ groups, onOpen }: Props) {
               { still: reducedMotion() },
             )
             room.current = r
-            r.setInset(wideInset())
+            insetRef.current = wideInset()
+            r.setInset(insetRef.current)
             r.setVisible(shown)
             setStatus('ready')
           })
@@ -147,7 +157,12 @@ export default function Workshop({ groups, onOpen }: Props) {
     return el.offsetWidth + 16
   }
   useEffect(() => {
-    const onSize = () => room.current?.setInset(wideInset())
+    // a resize re-measures the index and the plates
+    const onSize = () => {
+      widths.current = {}
+      insetRef.current = wideInset()
+      room.current?.setInset(insetRef.current)
+    }
     window.addEventListener('resize', onSize)
     return () => window.removeEventListener('resize', onSize)
   }, [])
@@ -224,7 +239,7 @@ export default function Workshop({ groups, onOpen }: Props) {
                     onClick={e => onOpen(p, middle(e.currentTarget), e.currentTarget)}
                   >
                     <span>{p.title}</span>
-                    <span className="room-index-thing">{THING[p.id] ?? 'online'}</span>
+                    <span className="room-index-thing">{THING[p.id] ?? 'on github'}</span>
                   </button>
                 </li>
               ))}

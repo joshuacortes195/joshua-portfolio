@@ -42,9 +42,10 @@ function isCard(card: unknown): card is Project {
     typeof c.title === 'string' &&
     Array.isArray(c.tags) &&
     c.tags.every(t => typeof t === 'string') &&
-    // cards from github never carry a write-up or a category, anything else in those spots isn't one of ours
+    // cards from github never carry a write-up, a category or media, anything else in those spots isn't one of ours
     c.details === undefined &&
-    c.category === undefined
+    c.category === undefined &&
+    c.media === undefined
   )
 }
 
