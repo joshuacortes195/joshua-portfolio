@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { ArrowRight, X } from 'lucide-react'
 import { projects, type Project } from '../data/projects'
 import { site } from '../data/site'
 import { finePointer, reducedMotion } from '../lib/motion'
@@ -9,6 +9,7 @@ import { safeLink } from '../lib/links'
 import { useModal } from '../lib/modal'
 import ProjectDetail from './ProjectDetail'
 import StatLine from './StatLine'
+import StarOdometer, { type OdometerHandle } from './StarOdometer'
 
 // the filter that shows every project
 const ALL = 'all'
@@ -38,12 +39,12 @@ type Star = { project: Project; x: number; y: number; size: number; group: strin
 type Cluster = { id: string; label: string; x: number; y: number; cx: number; cy: number; lines: [Star, Star][] }
 
 // works out the whole map from the list of projects, so a new project just shows up in its category's constellation
-// fixed sets the number of columns, the phone uses it to lay a bigger sky out in a grid you drag around
-function layout(list: Project[], groups: { id: string; label: string }[], wide: boolean, fixed?: number) {
+// maxCols sets how many constellations go across, the sky is bigger than the window so you drag around it
+function layout(list: Project[], groups: { id: string; label: string }[], maxCols: number) {
   const used = groups.filter(g => list.some(p => (p.category ?? GITHUB) === g.id))
   const count = Math.max(used.length, 1)
-  // constellations are laid out in a grid, stacked one under another on a phone
-  const cols = fixed ? Math.min(fixed, count) : wide ? (count <= 3 ? count : Math.ceil(count / 2)) : 1
+  // constellations are laid out in a grid, fewer across when there aren't many categories
+  const cols = Math.min(maxCols, count)
   const rows = Math.ceil(count / cols)
   const stars: Star[] = []
   const clusters: Cluster[] = []
@@ -54,12 +55,11 @@ function layout(list: Project[], groups: { id: string; label: string }[], wide: 
     // the middle of this constellation's cell, nudged a little so the grid doesn't look like a grid
     const col = gi % cols
     const row = Math.floor(gi / cols)
-    // on a phone the stars stay on the left so every name has room to its right
-    const cx = wide ? ((col + 0.5) / cols) * 100 + (rand() - 0.5) * (30 / cols) : 30
+    const cx = ((col + 0.5) / cols) * 100 + (rand() - 0.5) * (30 / cols)
     const cy = ((row + 0.5) / rows) * 100 + (rand() - 0.5) * (14 / rows)
     // how far the stars can spread inside the cell
-    const rx = wide ? (100 / cols) * 0.3 : 22
-    const ry = (100 / rows) * (wide ? 0.3 : 0.36)
+    const rx = (100 / cols) * 0.3
+    const ry = (100 / rows) * 0.3
     const turn = rand() * Math.PI * 2
     const own: Star[] = members.map((project, j) => {
       // spirals outward from the middle, one golden angle at a time, so any number of stars spreads evenly
@@ -77,15 +77,29 @@ function layout(list: Project[], groups: { id: string; label: string }[], wide: 
     // the name floats above the highest star
     const top = Math.min(...own.map(s => s.y))
     const left = Math.min(...own.map(s => s.x))
-    // the middle of the constellation, where the map flies to when its marker is tapped
+    // the middle of the constellation, where the map flies to when its pill or filter is picked
     const mx = own.reduce((t, s) => t + s.x, 0) / own.length
     const my = own.reduce((t, s) => t + s.y, 0) / own.length
     clusters.push({ id: g.id, label: g.label, x: Math.max(2, left - 2), y: Math.max(2, top - 9), cx: mx, cy: my, lines })
     stars.push(...own)
   })
 
-  return { stars, clusters, rows }
+  return { stars, clusters, rows, cols }
 }
+
+// true on phones and tablets, where the map scrolls natively with touch and momentum
+const coarse = () => window.matchMedia('(pointer: coarse)').matches
+
+// arrow keys and the way each one moves the window
+const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+// how far one arrow key press moves the window, in px
+const PAN_STEP = 120
+// a box on the map window, its middle and its size, for the edge pills
+type Box = { x: number; y: number; w: number; h: number }
+// keeps a number between two edges
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+// true when two pill boxes would touch, with a small gap between them
+const overlaps = (a: Box, b: Box) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 6
 
 // the faint twinkling stars behind everything, always in the same places
 const DUST = (() => {
@@ -259,8 +273,13 @@ function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: F
 // projects as a star map: every project is a star, grouped into a constellation per category
 export default function Projects() {
   const map = useRef<HTMLDivElement>(null)
-  // the window you drag around on a phone
+  // the window onto the sky, it scrolls behind the stars
   const view = useRef<HTMLDivElement>(null)
+  // the edge pills and their arrows, one of each per constellation
+  const pills = useRef<Record<string, HTMLButtonElement | null>>({})
+  const arrows = useRef<Record<string, HTMLSpanElement | null>>({})
+  // the odometer, the paint pushes the spot in the middle of the window into it
+  const odo = useRef<OdometerHandle>(null)
   // the hand-written projects, plus any repos tagged on github
   const [list, setList] = useState(projects)
   // the category picked in the filter row, or all of them
@@ -273,17 +292,15 @@ export default function Projects() {
   const [reading, setReading] = useState<Project | null>(null)
   // the star that opened things, focus goes back to it on close
   const opener = useRef<HTMLButtonElement | null>(null)
-  // how wide the map is, wider screens spread the constellations out more
-  const [width, setWidth] = useState(1200)
-  const wide = width >= 640
-  // on a phone the sky is bigger than its window and you drag around it like a map
-  const pan = !wide
-  // the constellation closest to the middle of the window, its marker lights up
-  const [here, setHere] = useState<string | null>(null)
-  // true once the phone map has been moved, the hint fades out then so it doesn't sit on the stars
+  // how big the map window is, wider screens get three constellations across
+  const [size, setSize] = useState({ w: 1200, h: 675 })
+  const wide = size.w >= 640
+  // true once the map has been moved, the hint fades out then so it doesn't sit on the stars
   const [looked, setLooked] = useState(false)
   // set while the mouse is dragging the map, so letting go doesn't also open a star
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null)
+  // the frame that's waiting to repaint the readout and pills, so it only repaints once a frame
+  const frame = useRef(0)
 
   // categories in the order set in the dashboard, plus one for github repos with no category
   const groups = useMemo(
@@ -292,7 +309,13 @@ export default function Projects() {
   )
   const counted = groups.map(g => ({ ...g, count: list.filter(p => (p.category ?? GITHUB) === g.id).length })).filter(g => g.count > 0)
   const label = (id?: string) => groups.find(g => g.id === (id ?? GITHUB))?.label ?? 'GitHub'
-  const { stars, clusters, rows } = useMemo(() => layout(list, groups, wide || pan, pan ? 2 : undefined), [list, groups, wide, pan])
+  // the map is a window onto a bigger sky, three constellations across on wide screens and two on a phone
+  const { stars, clusters, rows, cols } = useMemo(() => layout(list, groups, wide ? 3 : 2), [list, groups, wide])
+  // the sky is about one and a half times the window each way, and never smaller than its grid of constellations
+  const sky = useMemo(
+    () => ({ w: Math.max(Math.round(size.w * 1.6), cols * 300), h: Math.max(Math.round(size.h * 1.6), rows * 300) }),
+    [size, cols, rows],
+  )
   const hovered = stars.find(s => s.project.id === hover)
   const focused = focus ? list.find(p => p.id === focus.id) : undefined
 
@@ -309,11 +332,11 @@ export default function Projects() {
     }
   }, [])
 
-  // watches the map's width to pick the phone or desktop layout
+  // watches the map's size so the sky, the pills and the readout always fit the window
   useEffect(() => {
     const el = map.current
     if (!el) return
-    const watcher = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    const watcher = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
     watcher.observe(el)
     return () => watcher.disconnect()
   }, [])
@@ -326,46 +349,150 @@ export default function Projects() {
     setFocus({ id: star.project.id, x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }
 
-  const github = safeLink(site.github)
-  // about 4 by 3 on wide screens so the sky has room
-  const height = Math.max(rows * 310, Math.round(width * 0.75))
-  // on a phone the sky is two constellations across and a bit under two screens wide, the window shows part of it
-  const sky = { w: Math.max(Math.round(width * 1.85), 620), h: rows * 300 }
-
-  // works out which constellation is nearest the middle of the window
-  function track() {
+  // reads where the window sits, then moves the odometer and the edge pills to match
+  const paint = useCallback(() => {
     const el = view.current
-    if (!el || !pan || !clusters.length) return
-    const mx = ((el.scrollLeft + el.clientWidth / 2) / sky.w) * 100
-    const my = ((el.scrollTop + el.clientHeight / 2) / sky.h) * 100
-    const near = clusters.reduce((a, b) => (Math.hypot(a.cx - mx, a.cy - my) <= Math.hypot(b.cx - mx, b.cy - my) ? a : b))
-    setHere(near.id)
-  }
+    if (!el) return
+    const vw = el.clientWidth
+    const vh = el.clientHeight
+    // the middle of the window, in px across the sky
+    const mx = el.scrollLeft + vw / 2
+    const my = el.scrollTop + vh / 2
+    // the readout: across the sky is RA 0h to 24h, down it is DEC +90 to -90
+    odo.current?.set((mx / sky.w) * 24, 90 - (my / sky.h) * 180)
+    // the pills already placed this frame, so the next one can step around them
+    const placed: Box[] = []
+    // the readout in the corner counts as one of them, so pills keep off the numbers
+    const mapBox = map.current?.getBoundingClientRect()
+    const readout = map.current?.querySelector<HTMLElement>('.star-odo')
+    if (mapBox && readout) {
+      const r = readout.getBoundingClientRect()
+      placed.push({ x: r.left - mapBox.left + r.width / 2, y: r.top - mapBox.top + r.height / 2, w: r.width, h: r.height })
+    }
+    clusters.forEach(c => {
+      const pill = pills.current[c.id]
+      const arrow = arrows.current[c.id]
+      if (!pill || !arrow) return
+      // where this constellation's middle sits inside the window, in px
+      const x = (c.cx / 100) * sky.w - el.scrollLeft
+      const y = (c.cy / 100) * sky.h - el.scrollTop
+      // it's on screen, so no pill
+      if (x >= 0 && x <= vw && y >= 0 && y <= vh) {
+        pill.hidden = true
+        return
+      }
+      pill.hidden = false
+      const dx = x - vw / 2
+      const dy = y - vh / 2
+      // how far in from the edge the pill can sit, half its size plus a little
+      const w = pill.offsetWidth
+      const h = pill.offsetHeight
+      const insetX = w / 2 + 8
+      const insetY = h / 2 + 8
+      // walks from the middle toward the constellation until the pill would hit an edge
+      const tx = dx ? Math.max(0, vw / 2 - insetX) / Math.abs(dx) : Infinity
+      const ty = dy ? Math.max(0, vh / 2 - insetY) / Math.abs(dy) : Infinity
+      const at: Box = { x: vw / 2 + dx * Math.min(tx, ty), y: vh / 2 + dy * Math.min(tx, ty), w, h }
+      // a pill on the left or right edge slides up or down, one on the top or bottom slides along, when it would sit on one already placed
+      const sideways = tx < ty
+      const slide = (k: number): Box =>
+        sideways
+          ? { ...at, y: clamp(at.y + k * (h + 8), insetY, vh - insetY) }
+          : { ...at, x: clamp(at.x + k * (w + 8), insetX, vw - insetX) }
+      let box = at
+      if (placed.some(q => overlaps(at, q)))
+        for (const k of [1, -1, 2, -2, 3, -3]) {
+          const next = slide(k)
+          if (!placed.some(q => overlaps(next, q))) {
+            box = next
+            break
+          }
+        }
+      placed.push(box)
+      // moves the pill to its edge spot, transform only so it stays cheap
+      pill.style.transform = `translate3d(${box.x}px, ${box.y}px, 0) translate(-50%, -50%)`
+      // turns the arrow to face the constellation
+      arrow.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
+    })
+  }, [sky, clusters])
 
-  // glides the window over to a constellation
-  function fly(id: string) {
+  // asks for one repaint on the next frame, extra asks in the same frame are dropped
+  const schedule = useCallback(() => {
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      paint()
+    })
+  }, [paint])
+
+  // paints on load and again whenever the sky or the constellations change
+  useEffect(() => {
+    schedule()
+  }, [schedule])
+
+  // glides the window so a spot on the sky (in percent) sits in the middle
+  function glide(x: number, y: number) {
     const el = view.current
-    const c = clusters.find(k => k.id === id)
-    if (!el || !c) return
+    if (!el) return
     el.scrollTo({
-      left: (c.cx / 100) * sky.w - el.clientWidth / 2,
-      top: (c.cy / 100) * sky.h - el.clientHeight / 2,
+      left: (x / 100) * sky.w - el.clientWidth / 2,
+      top: (y / 100) * sky.h - el.clientHeight / 2,
       behavior: reducedMotion() ? 'auto' : 'smooth',
     })
   }
 
-  // lights up the first marker once the phone sky is drawn
-  useEffect(() => {
-    if (pan) track()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pan, sky.w, sky.h, clusters])
+  // glides the window over to a constellation
+  function fly(id: string) {
+    const c = clusters.find(k => k.id === id)
+    if (c) glide(c.cx, c.cy)
+  }
 
-  // dragging with a mouse moves the map too, touch already scrolls it on its own
+  // keyboard focus on a star that's off screen pulls the window over to it, a mouse click doesn't move anything
+  function reveal(x: number, y: number) {
+    const el = view.current
+    if (!el) return
+    const px = (x / 100) * sky.w - el.scrollLeft
+    const py = (y / 100) * sky.h - el.scrollTop
+    // already on screen, leave the map where it is
+    if (px > 40 && px < el.clientWidth - 40 && py > 40 && py < el.clientHeight - 40) return
+    glide(x, y)
+  }
+
+  // shift plus wheel, or a sideways swipe, pans the map. plain up and down goes to the page so the map never traps the scroll
+  useEffect(() => {
+    const el = view.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      // ctrl plus wheel is the browser zoom, leave that alone
+      if (e.ctrlKey) return
+      // a plain vertical wheel is left alone so the page scrolls under the map
+      if (!e.shiftKey && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+      e.preventDefault()
+      // some browsers send lines instead of pixels, so scale those up
+      const k = e.deltaMode === 1 ? 16 : 1
+      el.scrollBy({ left: (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX) * k, behavior: 'auto' })
+    }
+    // passive is off so the preventDefault above works
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
+  // arrow keys pan the window while it or a star has focus
+  function keys(e: KeyboardEvent<HTMLDivElement>) {
+    const dir = PAN_KEYS[e.key]
+    const el = view.current
+    if (!dir || !el) return
+    e.preventDefault()
+    el.scrollBy({ left: dir[0] * PAN_STEP, top: dir[1] * PAN_STEP, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  // dragging with a mouse or pen moves the map too, phones already scroll it natively with touch
   function grab(e: PointerEvent<HTMLDivElement>) {
     const el = view.current
-    if (!pan || !el || e.pointerType !== 'mouse') return
+    if (!el || coarse() || e.button !== 0) return
     drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false }
   }
+  // moves the window by how far the pointer has come since the drag started
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current
     const el = view.current
@@ -385,6 +512,8 @@ export default function Projects() {
     drag.current = null
   }
 
+  const github = safeLink(site.github)
+
   return (
     <section id="projects" className="px-4 md:px-8 py-14 md:py-20">
       {/* headline with the github button next to it */}
@@ -400,7 +529,7 @@ export default function Projects() {
         )}
       </div>
 
-      {/* filter buttons: picking one lights up that constellation and dims the rest */}
+      {/* filter buttons: picking one lights up that constellation, dims the rest and flies the map there */}
       {counted.length > 1 && (
         <div data-reveal role="group" aria-label="Highlight projects by category" className="mt-8 flex flex-wrap gap-2">
           {[{ id: ALL, label: 'All', count: list.length }, ...counted].map(c => (
@@ -409,8 +538,8 @@ export default function Projects() {
               type="button"
               onClick={() => {
                 setFilter(c.id)
-                // on a phone picking a category also flies the map to it
-                if (pan && c.id !== ALL) fly(c.id)
+                // picking a category also flies the map to it
+                if (c.id !== ALL) fly(c.id)
               }}
               aria-pressed={filter === c.id}
               aria-label={`${c.label}, ${c.count} ${c.count === 1 ? 'project' : 'projects'}`}
@@ -423,23 +552,27 @@ export default function Projects() {
         </div>
       )}
 
-      {/* the map itself */}
-      <div data-reveal ref={map} className={`star-map mt-8 ${pan ? 'is-pan' : ''}`} style={pan ? undefined : { height }}>
-        {/* the window onto the sky, you drag it around on a phone */}
+      {/* the map itself: a window you look through, the sky behind it is bigger than the window */}
+      <div data-reveal ref={map} className="star-map mt-8">
+        {/* the window onto the sky, drag it, or tab in and use the arrow keys */}
         <div
           ref={view}
+          role="region"
+          tabIndex={0}
+          aria-label="Star map. Drag, or use the arrow keys, to look around"
           className="star-view"
           onScroll={() => {
-            track()
+            schedule()
             setLooked(true)
           }}
+          onKeyDown={keys}
           onPointerDown={grab}
           onPointerMove={move}
           onPointerUp={() => drag.current && !drag.current.moved && (drag.current = null)}
           onPointerLeave={() => (drag.current = null)}
           onClickCapture={letGo}
         >
-        <div className="star-sky" style={pan ? { width: sky.w, height: sky.h } : undefined}>
+        <div className="star-sky" style={{ width: sky.w, height: sky.h }}>
         {/* faint background stars */}
         <div className="star-dust" aria-hidden="true">
           {DUST.map((d, i) => (
@@ -492,7 +625,11 @@ export default function Projects() {
                   onClick={e => open(s, e.currentTarget)}
                   onPointerEnter={() => finePointer() && setHover(s.project.id)}
                   onPointerLeave={() => setHover(h => (h === s.project.id ? null : h))}
-                  onFocus={() => setHover(s.project.id)}
+                  onFocus={e => {
+                    setHover(s.project.id)
+                    // tabbing onto a star that's off screen brings it into view
+                    if (e.currentTarget.matches(':focus-visible')) reveal(s.x, s.y)
+                  }}
                   onBlur={() => setHover(h => (h === s.project.id ? null : h))}
                   aria-label={`${s.project.title}, ${label(s.project.category)}`}
                   aria-haspopup="dialog"
@@ -511,21 +648,37 @@ export default function Projects() {
         </div>
         </div>
 
-        <p className={`star-hint ${pan && looked ? 'is-gone' : ''}`} aria-hidden="true">
-          {wide ? 'hover a star to watch it, click to pull it up' : 'drag to look around, tap a star to pull it up'}
+        {/* one pill per constellation, hidden while its constellation is on screen, tapping one flies there */}
+        {clusters.map(c => (
+          <button
+            key={c.id}
+            ref={el => {
+              pills.current[c.id] = el
+            }}
+            type="button"
+            className="star-pill"
+            hidden
+            onClick={() => fly(c.id)}
+          >
+            <span
+              className="star-pill-arrow"
+              aria-hidden="true"
+              ref={el => {
+                arrows.current[c.id] = el
+              }}
+            >
+              <ArrowRight size={12} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            {c.label}
+          </button>
+        ))}
+
+        <p className={`star-hint ${looked ? 'is-gone' : ''}`} aria-hidden="true">
+          {wide ? 'drag to look around, hover a star to watch it' : 'drag to look around, tap a star to pull it up'}
         </p>
 
-        {/* one marker per constellation on a phone, the one you're looking at is lit and tapping one flies there */}
-        {pan && clusters.length > 1 && (
-          <nav className="star-nav" aria-label="Jump to a category">
-            {clusters.map(c => (
-              <button key={c.id} type="button" onClick={() => fly(c.id)} aria-current={here === c.id ? 'location' : undefined} className={here === c.id ? 'is-here' : ''}>
-                <span aria-hidden="true" />
-                {c.label}
-              </button>
-            ))}
-          </nav>
-        )}
+        {/* the coordinate readout in the corner, it follows the middle of the window */}
+        <StarOdometer ref={odo} />
       </div>
 
       {/* the project pulled up big */}

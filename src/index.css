@@ -292,103 +292,153 @@ button, a, input, textarea {
   /* projects: the star map panel, a deep blue sky with the constellations on it */
   .star-map {
     position: relative;
+    /* 16 by 9 on desktop, capped at 70 percent of the screen height */
+    width: min(100%, calc(70vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    margin-inline: auto;
     border-radius: 1.5rem;
     border: 1px solid var(--glass-edge);
     background: radial-gradient(ellipse at 60% 55%, rgb(18 32 64 / 0.85) 0%, rgb(5 7 12 / 0.9) 70%);
     overflow: hidden;
   }
+  /* on a phone the map keeps its shorter window */
+  @media (max-width: 639px) {
+    .star-map {
+      width: 100%;
+      aspect-ratio: auto;
+      height: min(440px, 62svh);
+    }
+  }
   .star-sky > ul {
     position: absolute;
     inset: 0;
   }
-  /* the window onto the sky, and the sky itself, which fills it on wide screens */
+  /* the window onto the sky, the sky is bigger than it and scrolls behind it */
   .star-view {
     position: absolute;
     inset: 0;
     overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    outline-offset: -4px;
+  }
+  .star-view:active {
+    cursor: grabbing;
+  }
+  /* phones and tablets scroll the map with a finger and keep the momentum */
+  @media (pointer: coarse) {
+    .star-view {
+      overflow: auto;
+      touch-action: pan-x pan-y;
+      scrollbar-width: none;
+    }
+    .star-view::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  .star-view:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -4px;
   }
   .star-sky {
     position: relative;
-    width: 100%;
-    height: 100%;
   }
-  /* on a phone the map is a shorter window you drag around in any direction, like a map app */
-  .star-map.is-pan {
-    height: min(440px, 62svh);
-  }
-  .star-map.is-pan .star-view {
-    overflow: auto;
-    touch-action: pan-x pan-y;
-    scrollbar-width: none;
-    cursor: grab;
-  }
-  .star-map.is-pan .star-view::-webkit-scrollbar {
-    display: none;
-  }
-  .star-map.is-pan .star-view:active {
-    cursor: grabbing;
-  }
-  /* on a phone the hint sits at the top so the markers have the bottom */
-  .star-map.is-pan .star-hint {
-    top: 0.75rem;
-    bottom: auto;
-    font-size: 11px;
-  }
-  .star-hint {
-    transition: opacity 0.4s;
-  }
-  .star-hint.is-gone {
-    opacity: 0;
-  }
-  /* the row of constellation markers along the bottom of the phone map */
-  .star-nav {
+  /* edge pills: a small tag on the window edge for each constellation that's off screen */
+  .star-pill {
     position: absolute;
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: 0.6rem;
-    display: flex;
-    gap: 0.4rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .star-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .star-nav button {
-    flex: none;
+    left: 0;
+    top: 0;
+    z-index: 3;
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    min-height: 2.25rem;
-    padding: 0 0.75rem;
+    min-height: 44px;
+    padding: 0 0.85rem;
     border-radius: 999px;
     border: 1px solid var(--glass-edge);
-    background: rgb(5 7 12 / 0.75);
+    background: rgb(5 7 12 / 0.85);
     backdrop-filter: blur(8px);
     font-family: var(--font-mono);
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    transition: color 0.25s, border-color 0.25s;
+    white-space: nowrap;
   }
-  /* each marker's dot, it glows gold for the constellation you're looking at */
-  .star-nav button span {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--blue-soft);
-    opacity: 0.5;
-    transition: background 0.25s, opacity 0.25s, box-shadow 0.25s;
+  /* the hidden attribute has to win over the display above */
+  .star-pill[hidden] {
+    display: none;
   }
-  .star-nav button.is-here {
-    color: #ffe9a8;
-    border-color: rgb(233 185 73 / 0.6);
+  .star-pill:hover {
+    color: var(--ink);
+    border-color: var(--accent);
   }
-  .star-nav button.is-here span {
-    background: #ffe9a8;
-    opacity: 1;
-    box-shadow: 0 0 8px 2px rgb(233 185 73 / 0.7);
+  /* the arrow on each pill, it turns to face its constellation */
+  .star-pill-arrow {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+  /* the coordinate readout in the corner, mono digits that roll like an odometer */
+  .star-odo {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 2;
+    padding: 0.4rem 0.65rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--glass-edge);
+    background: rgb(5 7 12 / 0.75);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1em;
+    letter-spacing: 0.08em;
+    color: var(--blue-soft);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .star-odo-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+  .star-odo-label {
+    color: var(--ink-soft);
+  }
+  .star-odo-sign {
+    width: 0.6em;
+    text-align: center;
+  }
+  /* one digit wheel: only one digit shows, the strip behind it slides */
+  .star-odo-wheel {
+    display: block;
+    width: 0.6em;
+    height: 1em;
+    overflow: hidden;
+  }
+  .star-odo-strip {
+    display: block;
+    transition: transform 0.45s var(--ease-out);
+    will-change: transform;
+  }
+  .star-odo-strip > span {
+    display: block;
+    height: 1em;
+    line-height: 1em;
+    text-align: center;
+  }
+  /* the digits swap without rolling for people who ask for less motion */
+  @media (prefers-reduced-motion: reduce) {
+    .star-odo-strip {
+      transition: none;
+    }
+  }
+  .star-hint {
+    transition: opacity 0.4s;
+  }
+  .star-hint.is-gone {
+    opacity: 0;
   }
   /* the faint twinkling stars behind everything */
   .star-dust {
@@ -536,6 +586,15 @@ button, a, input, textarea {
     font-size: 12px;
     color: var(--ink-soft);
     pointer-events: none;
+  }
+
+  /* on a phone the hint sits at the top so the readout and pills have the bottom */
+  @media (max-width: 639px) {
+    .star-hint {
+      top: 0.75rem;
+      bottom: auto;
+      font-size: 11px;
+    }
   }
 
   /* the project pulled up big: a dark sheet over the page with the card in the middle */
