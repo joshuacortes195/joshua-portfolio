@@ -295,33 +295,36 @@ button, a, input, textarea {
   /* projects: the star map panel, a deep blue sky with the constellations on it */
   .star-map {
     position: relative;
-    /* 16 by 9 on desktop, capped at 70 percent of the screen height */
-    width: min(100%, calc(70vh * 16 / 9));
-    aspect-ratio: 16 / 9;
+    /* close to the full content width and about three quarters of the screen tall */
+    width: 100%;
+    height: 75vh;
+    min-height: 520px;
     margin-inline: auto;
     border-radius: 1.5rem;
     border: 1px solid var(--glass-edge);
     background: radial-gradient(ellipse at 60% 55%, rgb(18 32 64 / 0.85) 0%, rgb(5 7 12 / 0.9) 70%);
     overflow: hidden;
   }
-  /* on a phone the map keeps its shorter window */
+  /* on a phone the map is taller so it feels roomy */
   @media (max-width: 639px) {
     .star-map {
-      width: 100%;
-      aspect-ratio: auto;
-      height: min(440px, 62svh);
+      height: 76svh;
     }
   }
   .star-sky > ul {
     position: absolute;
     inset: 0;
   }
-  /* the window onto the sky, the sky is bigger than it and scrolls behind it */
+  /* the window onto the 3d sky, it never scrolls, the stars are moved by the paint instead */
   .star-view {
     position: absolute;
     inset: 0;
+    /* its own stacking so the stars sort by depth inside it */
+    isolation: isolate;
     overflow: hidden;
-    touch-action: none;
+    overflow: clip;
+    /* vertical swipes go to the page so the map never traps a scroll, sideways drags turn the sky */
+    touch-action: pan-y;
     cursor: grab;
     user-select: none;
     outline-offset: -4px;
@@ -329,23 +332,14 @@ button, a, input, textarea {
   .star-view:active {
     cursor: grabbing;
   }
-  /* phones and tablets scroll the map with a finger and keep the momentum */
-  @media (pointer: coarse) {
-    .star-view {
-      overflow: auto;
-      touch-action: pan-x pan-y;
-      scrollbar-width: none;
-    }
-    .star-view::-webkit-scrollbar {
-      display: none;
-    }
-  }
   .star-view:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -4px;
   }
+  /* the layer the stars, lines and names sit on, it covers the whole window */
   .star-sky {
-    position: relative;
+    position: absolute;
+    inset: 0;
   }
   /* edge pills: a small tag on the window edge for each constellation that's off screen */
   .star-pill {
@@ -448,17 +442,13 @@ button, a, input, textarea {
   .star-hint.is-gone {
     opacity: 0;
   }
-  /* the faint twinkling stars behind everything */
+  /* the faint specks behind everything, a canvas the paint draws on */
   .star-dust {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
-  }
-  .star-dust span {
-    position: absolute;
-    border-radius: 50%;
-    background: var(--flash);
-    animation: twinkle 3s ease-in-out infinite;
   }
   /* constellation lines, thin and blue */
   .star-lines {
@@ -481,7 +471,9 @@ button, a, input, textarea {
   /* each constellation's name sits centred just above its highest star, the same gap at every size */
   .star-group {
     position: absolute;
-    translate: -50% calc(-100% - 26px);
+    left: 0;
+    top: 0;
+    opacity: var(--a, 1);
     font-family: var(--font-mono);
     font-size: 11px;
     letter-spacing: 0.2em;
@@ -492,29 +484,45 @@ button, a, input, textarea {
     transition: opacity 0.3s;
   }
   .star-group.is-dim {
-    opacity: 0.2;
+    opacity: calc(var(--a, 1) * 0.2);
   }
   /* a star: a glowing dot with a ring pulsing out of it and the project's name beside it */
   .star {
     position: absolute;
+    left: 0;
+    top: 0;
     width: 44px;
     height: 44px;
-    translate: -50% -50%;
     display: grid;
     place-items: center;
     cursor: pointer;
+    /* the depth brightness is set by the paint, the dim state multiplies it */
+    opacity: var(--a, 1);
     transition: opacity 0.3s;
   }
+  /* a star behind the camera is hidden, and that also takes it out of the tab order */
+  .star[hidden] {
+    display: none;
+  }
+  /* the glowing dot, sized by its depth through the scale set by the paint */
   .star i {
     display: block;
     border-radius: 50%;
     background: #ffe9a8;
     box-shadow: 0 0 14px 4px rgb(233 185 73 / 0.7), 0 0 40px 10px rgb(233 185 73 / 0.25);
-    transition: transform 0.2s var(--ease-out);
+    transform: scale(var(--k, 1));
+    transition: scale 0.2s var(--ease-out);
   }
+  /* a hovered or focused star grows a little on top of its depth size */
   .star:hover i,
   .star:focus-visible i {
-    transform: scale(1.6);
+    scale: 1.6;
+  }
+  /* keyboard focus ring around the star's tap area */
+  .star:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 999px;
   }
   .star b {
     position: absolute;
@@ -540,7 +548,7 @@ button, a, input, textarea {
     animation: star-ring 2.4s ease-out infinite;
   }
   .star.is-dim {
-    opacity: 0.2;
+    opacity: calc(var(--a, 1) * 0.2);
   }
   /* on a phone the names get smaller so neighbours don't run into each other */
   @media (max-width: 639px) {
@@ -558,7 +566,9 @@ button, a, input, textarea {
   /* the little card that plays a project's clip next to its star */
   .star-peek {
     position: absolute;
-    z-index: 5;
+    left: 0;
+    top: 0;
+    z-index: 5000;
     width: 21rem;
     padding: 0.5rem;
     border-radius: 1rem;
@@ -567,6 +577,10 @@ button, a, input, textarea {
     box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
     pointer-events: none;
     animation: peek-in 0.2s var(--ease-out);
+  }
+  /* a peek behind the camera is hidden */
+  .star-peek[hidden] {
+    display: none;
   }
   .star-peek-screen {
     position: relative;
@@ -1527,11 +1541,6 @@ button, a, input, textarea {
     transform: scale(1.04);
   }
 }
-@keyframes twinkle {
-  50% {
-    opacity: 0.15;
-  }
-}
 @keyframes star-ring {
   from {
     transform: scale(0.4);
@@ -1545,7 +1554,6 @@ button, a, input, textarea {
 @keyframes peek-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 @keyframes focus-in {

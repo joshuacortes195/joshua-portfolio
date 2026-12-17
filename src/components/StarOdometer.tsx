@@ -1,17 +1,20 @@
-import { useEffect, useImperativeHandle, useState, useRef, type Ref } from 'react'
+import { useImperativeHandle, useRef, useState, useEffect, type Ref } from 'react'
 
-// what the map can call to show a new spot on the sky, ra in hours and dec in degrees
-export type OdometerHandle = { set: (ra: number, dec: number) => void }
+// what the map can call to show a new spot on the sky, x y and z in sky units
+export type OdometerHandle = { set: (x: number, y: number, z: number) => void }
 
 // the screen reader text changes at most this often, so it doesn't chatter
 const SAY_EVERY = 500
+// the names of the three axes, in the order they show
+const AXES = ['X', 'Y', 'Z']
 
 // the odometer in the corner of the star map, each digit is a wheel that rolls to the right number
 export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
-  // each digit wheel's strip, so the strips can be slid to the new numbers
+  // each digit wheel's strip, four per axis, so the strips can be slid to the new numbers
   const strips = useRef<(HTMLSpanElement | null)[]>([])
-  // the sign for dec and the hidden text for screen readers
-  const sign = useRef<HTMLSpanElement>(null)
+  // the plus or minus sign for each axis
+  const signs = useRef<(HTMLSpanElement | null)[]>([])
+  // the hidden text for screen readers
   const text = useRef<HTMLSpanElement>(null)
   // when the text last changed, the text waiting to show, and its timer
   const [clock] = useState(() => ({ at: 0, next: '', timer: 0 }))
@@ -32,6 +35,24 @@ export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
     </span>
   )
 
+  // one axis: its sign, then four digit wheels
+  const axis = (a: number) => (
+    <>
+      <span
+        className="star-odo-sign"
+        ref={el => {
+          signs.current[a] = el
+        }}
+      >
+        +
+      </span>
+      {wheel(a * 4)}
+      {wheel(a * 4 + 1)}
+      {wheel(a * 4 + 2)}
+      {wheel(a * 4 + 3)}
+    </>
+  )
+
   // stops a waiting text change when the odometer leaves the page
   useEffect(() => () => window.clearTimeout(clock.timer), [clock])
 
@@ -46,26 +67,25 @@ export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
         if (text.current) text.current.textContent = clock.next
       }
       return {
-        set(ra, dec) {
-          // ra in hours becomes hours, minutes and seconds
-          const total = Math.min(86399, Math.max(0, Math.floor(ra * 3600)))
-          const h = Math.floor(total / 3600)
-          const m = Math.floor((total % 3600) / 60)
-          const s = total % 60
-          // dec in degrees and arcminutes, north is plus
-          const north = dec >= 0
-          const abs = Math.min(90, Math.abs(dec))
-          const deg = Math.floor(abs)
-          const arc = Math.min(59, Math.floor((abs - deg) * 60))
-          // ten digits in all, tens then ones for each number
-          const digits = [h, m, s, deg, arc].flatMap(n => [Math.floor(n / 10), n % 10])
-          // slides each wheel so its strip shows the right digit
-          strips.current.forEach((strip, i) => {
-            if (strip) strip.style.transform = `translate3d(0, ${-digits[i]}em, 0)`
+        set(x, y, z) {
+          const vals = [x, y, z]
+          // the number on each axis, rounded and capped so it always fits four digits
+          const nums = vals.map(v => Math.min(9999, Math.round(Math.abs(v))))
+          // a value that rounds to zero shows a plus, so there's no stray minus
+          const negs = vals.map((v, a) => v < 0 && nums[a] > 0)
+          nums.forEach((n, a) => {
+            // four digits, each one slides its own wheel to the right number
+            const digits = String(n).padStart(4, '0')
+            for (let d = 0; d < 4; d++) {
+              const strip = strips.current[a * 4 + d]
+              if (strip) strip.style.transform = `translate3d(0, ${-Number(digits[d])}em, 0)`
+            }
+            // the real minus sign for negative spots
+            const sign = signs.current[a]
+            if (sign) sign.textContent = negs[a] ? '−' : '+'
           })
-          if (sign.current) sign.current.textContent = north ? '+' : '−'
           // the text for screen readers, held back so it changes at most every SAY_EVERY ms
-          clock.next = `Right ascension ${h} hours ${m} minutes ${s} seconds, declination ${north ? 'plus' : 'minus'} ${deg} degrees ${arc} arcminutes`
+          clock.next = `Sky position, ${AXES.map((name, a) => `${name} ${negs[a] ? 'minus' : 'plus'} ${nums[a]}`).join(', ')}`
           const wait = SAY_EVERY - (Date.now() - clock.at)
           if (wait > 0) {
             if (!clock.timer) clock.timer = window.setTimeout(flush, wait)
@@ -82,13 +102,7 @@ export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
     <p className="star-odo">
       {/* the visible readout, hidden from screen readers since the text below says the same thing */}
       <span aria-hidden="true" className="star-odo-line">
-        RA {wheel(0)}
-        {wheel(1)}h {wheel(2)}
-        {wheel(3)}m {wheel(4)}
-        {wheel(5)}s · DEC <span ref={sign}>+</span>
-        {wheel(6)}
-        {wheel(7)}° {wheel(8)}
-        {wheel(9)}′
+        X {axis(0)} · Y {axis(1)} · Z {axis(2)}
       </span>
       {/* the same numbers as plain text for screen readers */}
       <span ref={text} className="sr-only" />
