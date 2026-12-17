@@ -66,8 +66,6 @@ const TAN_HALF = Math.tan((25 * Math.PI) / 180)
 const DIST_MIN = 1200
 const DIST_START = 1750
 const DIST_MAX = 3000
-// narrow windows start closer in, so the names have room and the rest is one edge pill away
-const DIST_NARROW = 1500
 // the camera can't tip past this pitch, so the sky never flips over
 const PITCH_MAX = 1.36
 // radians the sky turns for each pixel dragged
@@ -237,6 +235,8 @@ type Sky = {
   pts: Map<number, { x: number; y: number }>
   // measured name widths, kept so the label check doesn't measure every frame
   widths: Record<string, number>
+  // true once the camera has been pointed at the first constellation
+  framed: boolean
   // what the current press is doing, and how fast it was moving
   gest: { x: number; y: number; moved: boolean; at: number; vyaw: number; vpitch: number; gap: number; dist: number }
 }
@@ -256,6 +256,7 @@ function createSky(): Sky {
     hover: null,
     pts: new Map(),
     widths: {},
+    framed: false,
     gest: { x: 0, y: 0, moved: false, at: 0, vyaw: 0, vpitch: 0, gap: 1, dist: DIST_START },
   }
 }
@@ -273,6 +274,20 @@ function spotOf(sky: Sky, p: P): { sp: Spot; w: number; h: number } | null {
   const w = view.clientWidth
   const h = view.clientHeight
   return { sp: spot(p, basis(sky.cam), h / 2 / TAN_HALF, w, h), w, h }
+}
+
+// faces the first constellation and backs the camera off so its stars take about the middle third of the window
+function frameFirst(sky: Sky, centre: P) {
+  const view = sky.els.view as HTMLElement | null | undefined
+  if (!view || !view.clientHeight) return
+  const h = view.clientHeight
+  const focal = h / 2 / TAN_HALF
+  // the depth where a constellation's spread covers a sixth of the window each way, so it spans about a third
+  const depth = (CLUSTER_R * focal) / (h / 6)
+  const len = Math.hypot(centre.x, centre.y, centre.z) || 1
+  Object.assign(sky.cam, aimAt(centre))
+  sky.cam.dist = sky.zoom = clamp(len + depth, DIST_MIN, DIST_MAX)
+  sky.framed = true
 }
 
 // asks for one frame of the sky, the loop only runs while something is moving so an idle map costs nothing
@@ -461,8 +476,9 @@ function paint(sky: Sky) {
     name.style.setProperty('--a', bright(anchor.z).toFixed(3))
   })
 
-  // the name labels: a name too close to the window edge fades out, and of two names that would collide the nearer one wins
-  const labels: { el: HTMLElement; box: Box; prio: number; depth: number; edge: boolean }[] = []
+  // the name labels: a name too close to the window edge fades out, and project names come before constellation names
+  // a constellation name that would collide nudges up to find a clear spot, and only hides when none is free
+  const labels: { el: HTMLElement; box: Box; depth: number; edge: boolean }[] = []
   const gap = w < 640 ? 28 : 34
   const EDGE = 24
   const edgeNear = (sp: Spot) => !sp.front || sp.sx < EDGE || sp.sx > w - EDGE || sp.sy < EDGE || sp.sy > h - EDGE
@@ -474,22 +490,33 @@ function paint(sky: Sky) {
     const flip = sp.sx + gap + nw > w - 8
     el.classList.toggle('is-flipped', flip)
     const left = flip ? sp.sx - gap - nw : sp.sx + gap
-    labels.push({ el, box: { x: left + nw / 2, y: sp.sy, w: nw, h: 16 }, prio: 1, depth: sp.z, edge: edgeNear(sp) })
+    labels.push({ el, box: { x: left + nw / 2, y: sp.sy, w: nw, h: 16 }, depth: sp.z, edge: edgeNear(sp) })
   }
-  for (const c of scene.clusters) {
-    const name = els[`name:${c.id}`] as HTMLElement | null | undefined
-    const anchor = spots.get(c.anchor.project.id)
-    if (!name || !anchor || !anchor.front) continue
-    const cw = widthOf(sky, `name:${c.id}`, name)
-    labels.push({ el: name, box: { x: anchor.sx, y: anchor.sy - 33, w: cw, h: 14 }, prio: 0, depth: anchor.z, edge: edgeNear(anchor) })
-  }
-  // constellation names go first, then stars nearest first, a name that collides with one already placed fades out
-  labels.sort((a, b) => a.prio - b.prio || a.depth - b.depth)
+  // project names, nearest first, each one keeps its spot
+  labels.sort((a, b) => a.depth - b.depth)
   const placedNames: Box[] = []
   for (const l of labels) {
     const quiet = l.edge || placedNames.some(q => overlaps(l.box, q, 2))
     if (!quiet) placedNames.push(l.box)
     l.el.classList.toggle('is-quiet', quiet)
+  }
+  // constellation names go after, each one tries lifting up in steps of 8px, up to 40px
+  for (const c of scene.clusters) {
+    const name = els[`name:${c.id}`] as HTMLElement | null | undefined
+    const anchor = spots.get(c.anchor.project.id)
+    if (!name || !anchor || !anchor.front) continue
+    const cw = widthOf(sky, `name:${c.id}`, name)
+    const edge = edgeNear(anchor)
+    let lift = -1
+    for (let up = 0; up <= 40 && lift < 0 && !edge; up += 8) {
+      const box: Box = { x: anchor.sx, y: anchor.sy - 33 - up, w: cw, h: 14 }
+      if (!placedNames.some(q => overlaps(box, q, 2))) {
+        lift = up
+        placedNames.push(box)
+      }
+    }
+    name.style.transform = `translate3d(${anchor.sx}px, ${anchor.sy - Math.max(lift, 0)}px, 0) translate(-50%, calc(-100% - 26px))`
+    name.classList.toggle('is-quiet', lift < 0)
   }
 
   // the edge pills: one per constellation that's off screen or behind the camera
@@ -811,18 +838,18 @@ export default function Projects() {
     }
   }, [])
 
-  // hands the odometer to the sky, the paint writes the look point through it, and narrow windows start a bit closer in
+  // hands the odometer to the sky, the paint writes the look point through it
   useLayoutEffect(() => {
     const sky = skyRef.current
     sky.readout = (x, y, z) => odo.current?.set(x, y, z)
-    const view = sky.els.view as HTMLElement | null | undefined
-    if (view && view.clientWidth < 640) sky.cam.dist = sky.zoom = DIST_NARROW
   }, [])
 
   // a new set of stars hands the sky its scene and asks for a frame
   useLayoutEffect(() => {
     const sky = skyRef.current
     sky.scene = { stars, clusters, links }
+    // the first time the sky has its stars, the camera opens on the first constellation
+    if (!sky.framed && clusters[0]) frameFirst(sky, clusters[0].centre)
     kick(sky)
   }, [stars, clusters, links])
 
