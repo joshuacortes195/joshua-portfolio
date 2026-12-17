@@ -55,7 +55,9 @@ function layout(list: Project[], groups: { id: string; label: string }[], maxCol
     // the middle of this constellation's cell, nudged a little so the grid doesn't look like a grid
     const col = gi % cols
     const row = Math.floor(gi / cols)
-    const cx = ((col + 0.5) / cols) * 100 + (rand() - 0.5) * (30 / cols)
+    // a short last row is centred, so there's no empty corner of the sky
+    const shift = (cols - Math.min(cols, count - row * cols)) / 2
+    const cx = ((col + shift + 0.5) / cols) * 100 + (rand() - 0.5) * (30 / cols)
     const cy = ((row + 0.5) / rows) * 100 + (rand() - 0.5) * (14 / rows)
     // how far the stars can spread inside the cell
     const rx = (100 / cols) * 0.3
@@ -74,13 +76,12 @@ function layout(list: Project[], groups: { id: string; label: string }[], maxCol
     // joins the stars left to right so each constellation reads as one shape
     const sorted = [...own].sort((a, b) => a.x - b.x)
     const lines = sorted.slice(1).map((s, i) => [sorted[i], s] as [Star, Star])
-    // the name floats above the highest star
-    const top = Math.min(...own.map(s => s.y))
-    const left = Math.min(...own.map(s => s.x))
+    // the name sits right above the highest star, so it reads as that constellation's label
+    const top = own.reduce((t, s) => (s.y < t.y ? s : t), own[0])
     // the middle of the constellation, where the map flies to when its pill or filter is picked
     const mx = own.reduce((t, s) => t + s.x, 0) / own.length
     const my = own.reduce((t, s) => t + s.y, 0) / own.length
-    clusters.push({ id: g.id, label: g.label, x: Math.max(2, left - 2), y: Math.max(2, top - 9), cx: mx, cy: my, lines })
+    clusters.push({ id: g.id, label: g.label, x: top.x, y: top.y, cx: mx, cy: my, lines })
     stars.push(...own)
   })
 
@@ -96,10 +97,10 @@ const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRi
 const PAN_STEP = 120
 // a box on the map window, its middle and its size, for the edge pills
 type Box = { x: number; y: number; w: number; h: number }
-// keeps a number between two edges
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
-// true when two pill boxes would touch, with a small gap between them
-const overlaps = (a: Box, b: Box) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 6
+// true when two boxes sit closer than the gap, the pills use it for each other and for the stars
+const overlaps = (a: Box, b: Box, gap: number) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + gap
+// how far in from the window edge an edge pill sits, in px
+const PILL_INSET = 10
 
 // the faint twinkling stars behind everything, always in the same places
 const DUST = (() => {
@@ -311,9 +312,9 @@ export default function Projects() {
   const label = (id?: string) => groups.find(g => g.id === (id ?? GITHUB))?.label ?? 'GitHub'
   // the map is a window onto a bigger sky, three constellations across on wide screens and two on a phone
   const { stars, clusters, rows, cols } = useMemo(() => layout(list, groups, wide ? 3 : 2), [list, groups, wide])
-  // the sky is about one and a half times the window each way, and never smaller than its grid of constellations
+  // the sky is about 1.3 times the window each way, with a floor so the grid of constellations always fits
   const sky = useMemo(
-    () => ({ w: Math.max(Math.round(size.w * 1.6), cols * 300), h: Math.max(Math.round(size.h * 1.6), rows * 300) }),
+    () => ({ w: Math.max(Math.round(size.w * 1.3), cols * 240), h: Math.max(Math.round(size.h * 1.3), rows * 240) }),
     [size, cols, rows],
   )
   const hovered = stars.find(s => s.project.id === hover)
@@ -352,7 +353,8 @@ export default function Projects() {
   // reads where the window sits, then moves the odometer and the edge pills to match
   const paint = useCallback(() => {
     const el = view.current
-    if (!el) return
+    const mapEl = map.current
+    if (!el || !mapEl) return
     const vw = el.clientWidth
     const vh = el.clientHeight
     // the middle of the window, in px across the sky
@@ -360,15 +362,33 @@ export default function Projects() {
     const my = el.scrollTop + vh / 2
     // the readout: across the sky is RA 0h to 24h, down it is DEC +90 to -90
     odo.current?.set((mx / sky.w) * 24, 90 - (my / sky.h) * 180)
-    // the pills already placed this frame, so the next one can step around them
+
+    // everything is measured against the map window, so pills can keep off the readout and the star names
+    const mapBox = mapEl.getBoundingClientRect()
+    const toBox = (left: number, top: number, right: number, bottom: number): Box => ({
+      x: (left + right) / 2 - mapBox.left,
+      y: (top + bottom) / 2 - mapBox.top,
+      w: right - left,
+      h: bottom - top,
+    })
+    // the readout in the corner is one thing the pills keep off
+    const readout = mapEl.querySelector<HTMLElement>('.star-odo')
     const placed: Box[] = []
-    // the readout in the corner counts as one of them, so pills keep off the numbers
-    const mapBox = map.current?.getBoundingClientRect()
-    const readout = map.current?.querySelector<HTMLElement>('.star-odo')
-    if (mapBox && readout) {
+    if (readout) {
       const r = readout.getBoundingClientRect()
-      placed.push({ x: r.left - mapBox.left + r.width / 2, y: r.top - mapBox.top + r.height / 2, w: r.width, h: r.height })
+      placed.push(toBox(r.left, r.top, r.right, r.bottom))
     }
+    // each star with its name, the pills steer clear of these by a good gap
+    const solid: Box[] = []
+    el.querySelectorAll<HTMLElement>('.star').forEach(btn => {
+      const name = btn.querySelector('b')
+      const a = btn.getBoundingClientRect()
+      const b = name ? name.getBoundingClientRect() : a
+      solid.push(toBox(Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)))
+    })
+    // how bad a spot for a pill is: sitting on another pill is worst, then each star or name it's close to
+    const cost = (b: Box) => (placed.some(q => overlaps(b, q, 6)) ? 1000 : 0) + solid.filter(s => overlaps(b, s, 40)).length * 10
+
     clusters.forEach(c => {
       const pill = pills.current[c.id]
       const arrow = arrows.current[c.id]
@@ -384,33 +404,34 @@ export default function Projects() {
       pill.hidden = false
       const dx = x - vw / 2
       const dy = y - vh / 2
-      // how far in from the edge the pill can sit, half its size plus a little
       const w = pill.offsetWidth
       const h = pill.offsetHeight
-      const insetX = w / 2 + 8
-      const insetY = h / 2 + 8
-      // walks from the middle toward the constellation until the pill would hit an edge
+      // how far in from the edge the pill sits
+      const insetX = w / 2 + PILL_INSET
+      const insetY = h / 2 + PILL_INSET
+      // walks from the middle toward the constellation until the pill would hit the inset edge
       const tx = dx ? Math.max(0, vw / 2 - insetX) / Math.abs(dx) : Infinity
       const ty = dy ? Math.max(0, vh / 2 - insetY) / Math.abs(dy) : Infinity
-      const at: Box = { x: vw / 2 + dx * Math.min(tx, ty), y: vh / 2 + dy * Math.min(tx, ty), w, h }
-      // a pill on the left or right edge slides up or down, one on the top or bottom slides along, when it would sit on one already placed
+      const t = Math.min(tx, ty)
+      const at: Box = { x: vw / 2 + dx * t, y: vh / 2 + dy * t, w, h }
+      // on the left or right edge the pill can only slide up and down, on the top or bottom it slides across
       const sideways = tx < ty
-      const slide = (k: number): Box =>
-        sideways
-          ? { ...at, y: clamp(at.y + k * (h + 8), insetY, vh - insetY) }
-          : { ...at, x: clamp(at.x + k * (w + 8), insetX, vw - insetX) }
-      let box = at
-      if (placed.some(q => overlaps(at, q)))
-        for (const k of [1, -1, 2, -2, 3, -3]) {
-          const next = slide(k)
-          if (!placed.some(q => overlaps(next, q))) {
-            box = next
-            break
-          }
+      const lo = sideways ? insetY : insetX
+      const hi = sideways ? vh - insetY : vw - insetX
+      // tries spots along the edge and keeps the one with the fewest things under it, the original spot wins a tie
+      let best = at
+      let bestCost = cost(at)
+      for (let p = lo; p <= hi && bestCost > 0; p += 12) {
+        const cand: Box = sideways ? { ...at, y: p } : { ...at, x: p }
+        const cc = cost(cand)
+        if (cc < bestCost) {
+          best = cand
+          bestCost = cc
         }
-      placed.push(box)
+      }
+      placed.push(best)
       // moves the pill to its edge spot, transform only so it stays cheap
-      pill.style.transform = `translate3d(${box.x}px, ${box.y}px, 0) translate(-50%, -50%)`
+      pill.style.transform = `translate3d(${best.x}px, ${best.y}px, 0) translate(-50%, -50%)`
       // turns the arrow to face the constellation
       arrow.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
     })
@@ -667,7 +688,7 @@ export default function Projects() {
                 arrows.current[c.id] = el
               }}
             >
-              <ArrowRight size={12} strokeWidth={2.2} aria-hidden="true" />
+              <ArrowRight size={10} strokeWidth={2.2} aria-hidden="true" />
             </span>
             {c.label}
           </button>

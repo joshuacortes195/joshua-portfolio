@@ -352,19 +352,26 @@ button, a, input, textarea {
     z-index: 3;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    min-height: 44px;
-    padding: 0 0.85rem;
+    gap: 0.35rem;
+    height: 28px;
+    padding: 0 8px;
     border-radius: 999px;
     border: 1px solid var(--glass-edge);
-    background: rgb(5 7 12 / 0.85);
-    backdrop-filter: blur(8px);
+    /* dense tint with a blur so a pill still reads on top of a star name */
+    background: rgb(3 5 10 / 0.92);
+    backdrop-filter: blur(10px);
     font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.14em;
+    font-size: 9px;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-soft);
     white-space: nowrap;
+  }
+  /* the tap area runs 8px past the pill on every side, so it's still 44px tall */
+  .star-pill::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
   }
   /* the hidden attribute has to win over the display above */
   .star-pill[hidden] {
@@ -393,27 +400,25 @@ button, a, input, textarea {
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1em;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
+    white-space: nowrap;
     color: var(--blue-soft);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
   .star-odo-line {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-  }
-  .star-odo-label {
-    color: var(--ink-soft);
+    white-space: nowrap;
   }
   .star-odo-sign {
-    width: 0.6em;
+    display: inline-block;
+    width: 1ch;
     text-align: center;
   }
-  /* one digit wheel: only one digit shows, the strip behind it slides */
+  /* one digit wheel, exactly one character wide: only one digit shows, the strip behind it slides */
   .star-odo-wheel {
-    display: block;
-    width: 0.6em;
+    display: inline-block;
+    vertical-align: top;
+    width: 1ch;
     height: 1em;
     overflow: hidden;
   }
@@ -470,8 +475,10 @@ button, a, input, textarea {
     stroke-opacity: 0.06;
   }
   /* each constellation's name in small blue caps */
+  /* each constellation's name sits centred just above its highest star, the same gap at every size */
   .star-group {
     position: absolute;
+    translate: -50% calc(-100% - 26px);
     font-family: var(--font-mono);
     font-size: 11px;
     letter-spacing: 0.2em;
@@ -1491,6 +1498,15 @@ button, a, input, textarea {
   .cv-box.is-locked .cv-corner,
   .cv-box.is-locked .cv-tag {
     opacity: 1;
+  }
+
+  /* cursor: grab label over the empty map, shows the same tag as a detection */
+  .cv-box.is-grab .cv-tag {
+    opacity: 1;
+  }
+  /* cursor: ring turns solid white while the mouse is held down on the map */
+  .cv-box.is-grabbing {
+    border-color: var(--ink);
   }
 
   /* cursor: label drops under the box when there is no room above it */

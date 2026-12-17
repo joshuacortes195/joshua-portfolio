@@ -58,11 +58,32 @@ export default function CvCursor() {
     let mouseY = -100
     let target: HTMLElement | null = null
     let seen = false
+    // the grab state over the empty star map, and whether the mouse button is held down
+    let grab: 'off' | 'grab' | 'grabbing' = 'off'
+    let held = false
+
+    // shows grab or grabbing in the ring's tag, the same tag the detections use
+    function setGrab(mode: 'off' | 'grab' | 'grabbing') {
+      if (!boxEl || !tag.current || !score.current) return
+      boxEl.classList.toggle('is-grab', mode !== 'off')
+      boxEl.classList.toggle('is-grabbing', mode === 'grabbing')
+      if (mode !== 'off') {
+        tag.current.textContent = mode
+        score.current.textContent = ''
+      }
+    }
 
     // finds what the mouse is over and switches between ring and box
     function detect() {
       const under = document.elementFromPoint(mouseX, mouseY)
       const next = under?.closest<HTMLElement>(TARGETS) ?? null
+      // over empty map space (not a star) the ring says grab, or grabbing while the button is held
+      const onMap = !next && Boolean(under?.closest('.star-view'))
+      const mode = onMap ? (held ? 'grabbing' : 'grab') : 'off'
+      if (mode !== grab) {
+        grab = mode
+        setGrab(mode)
+      }
       if (next === target) return
       target = next
       boxEl?.classList.toggle('is-locked', Boolean(target))
@@ -115,6 +136,24 @@ export default function CvCursor() {
       place()
     }
 
+    // pressing on the empty map switches the ring to grabbing until the button comes back up
+    function onDown(e: PointerEvent) {
+      if (e.pointerType !== 'mouse') return
+      held = true
+      if (grab === 'grab') {
+        grab = 'grabbing'
+        setGrab('grabbing')
+      }
+    }
+    function onUp(e: PointerEvent) {
+      if (e.pointerType !== 'mouse') return
+      held = false
+      if (grab === 'grabbing') {
+        grab = 'grab'
+        setGrab('grab')
+      }
+    }
+
     // hide when the mouse leaves the window
     function onLeave() {
       gsap.set([dot.current, boxEl], { autoAlpha: 0 })
@@ -127,12 +166,16 @@ export default function CvCursor() {
     }
 
     window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerdown', onDown, { passive: true })
+    window.addEventListener('pointerup', onUp, { passive: true })
     gsap.ticker.add(follow)
     window.addEventListener('scroll', onScroll, { passive: true })
     document.documentElement.addEventListener('mouseleave', onLeave)
 
     return () => {
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointerup', onUp)
       gsap.ticker.remove(follow)
       window.removeEventListener('scroll', onScroll)
       document.documentElement.removeEventListener('mouseleave', onLeave)

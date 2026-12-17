@@ -63,7 +63,7 @@ export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
           strips.current.forEach((strip, i) => {
             if (strip) strip.style.transform = `translate3d(0, ${-digits[i]}em, 0)`
           })
-          if (sign.current) sign.current.textContent = north ? '+' : '-'
+          if (sign.current) sign.current.textContent = north ? '+' : '−'
           // the text for screen readers, held back so it changes at most every SAY_EVERY ms
           clock.next = `Right ascension ${h} hours ${m} minutes ${s} seconds, declination ${north ? 'plus' : 'minus'} ${deg} degrees ${arc} arcminutes`
           const wait = SAY_EVERY - (Date.now() - clock.at)
@@ -82,26 +82,13 @@ export default function StarOdometer({ ref }: { ref: Ref<OdometerHandle> }) {
     <p className="star-odo">
       {/* the visible readout, hidden from screen readers since the text below says the same thing */}
       <span aria-hidden="true" className="star-odo-line">
-        <span className="star-odo-label">RA</span>
-        {wheel(0)}
-        {wheel(1)}
-        <span>h</span>
-        {wheel(2)}
-        {wheel(3)}
-        <span>m</span>
-        {wheel(4)}
-        {wheel(5)}
-        <span>s</span>
-        <span className="star-odo-label">DEC</span>
-        <span ref={sign} className="star-odo-sign">
-          +
-        </span>
+        RA {wheel(0)}
+        {wheel(1)}h {wheel(2)}
+        {wheel(3)}m {wheel(4)}
+        {wheel(5)}s · DEC <span ref={sign}>+</span>
         {wheel(6)}
-        {wheel(7)}
-        <span>°</span>
-        {wheel(8)}
-        {wheel(9)}
-        <span>′</span>
+        {wheel(7)}° {wheel(8)}
+        {wheel(9)}′
       </span>
       {/* the same numbers as plain text for screen readers */}
       <span ref={text} className="sr-only" />
