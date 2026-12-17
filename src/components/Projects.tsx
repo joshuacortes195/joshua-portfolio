@@ -156,7 +156,7 @@ const DUST = (() => {
       y = rand() * 2 - 1
       z = rand() * 2 - 1
     } while (x * x + y * y + z * z > 1)
-    return { x: x * DUST_R, y: y * DUST_R, z: z * DUST_R, size: rand() * 1.6 + 0.5, opacity: 0.2 + rand() * 0.6 }
+    return { x: x * DUST_R, y: y * DUST_R, z: z * DUST_R, size: rand() * 0.8 + 0.35, opacity: 0.15 + rand() * 0.45 }
   })
 })()
 
@@ -412,10 +412,10 @@ function paint(sky: Sky) {
       for (const d of DUST) {
         const s = at(d)
         if (!s.front) continue
-        // far specks are smaller and dimmer
+        // far specks are smaller and dimmer, and none grow past a pin prick so the project stars stay the focus
         ctx.globalAlpha = d.opacity * bright(s.z)
         ctx.beginPath()
-        ctx.arc(s.sx, s.sy, d.size * grow(s.z), 0, Math.PI * 2)
+        ctx.arc(s.sx, s.sy, Math.min(1.6, d.size * grow(s.z)), 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.globalAlpha = 1
