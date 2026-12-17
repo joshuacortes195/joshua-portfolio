@@ -62,8 +62,8 @@ const NEAR = 60
 const FLASH = '#CFE0FF'
 // half the field of view, the window height over this sets how big the sky looks
 const TAN_HALF = Math.tan((25 * Math.PI) / 180)
-// zoom limits, in sky units from the middle of the sky
-const DIST_MIN = 1200
+// zoom limits, in sky units from the middle of the sky, the min is close enough that one constellation can fill the window
+const DIST_MIN = 1000
 const DIST_START = 1750
 const DIST_MAX = 3000
 // the camera can't tip past this pitch, so the sky never flips over
@@ -276,17 +276,22 @@ function spotOf(sky: Sky, p: P): { sp: Spot; w: number; h: number } | null {
   return { sp: spot(p, basis(sky.cam), h / 2 / TAN_HALF, w, h), w, h }
 }
 
-// faces the first constellation and backs the camera off so its stars take about the middle third of the window
+// faces the first constellation and backs the camera off so the sky ball spills past the window edges
 function frameFirst(sky: Sky, centre: P) {
   const view = sky.els.view as HTMLElement | null | undefined
   if (!view || !view.clientHeight) return
+  const w = view.clientWidth
   const h = view.clientHeight
+  const m = Math.min(w, h)
   const focal = h / 2 / TAN_HALF
-  // the depth where a constellation's spread covers a sixth of the window each way, so it spans about a third
-  const depth = (CLUSTER_R * focal) / (h / 6)
+  // the sky ball should project to about 1.8 times the smaller side, a ball of radius R at distance d spans f * R / sqrt(d^2 - R^2)
+  const back = (focal * LOOK_R) / (0.9 * m)
+  const ball = Math.sqrt(LOOK_R * LOOK_R + back * back)
+  // the first constellation keeps fitting inside the smaller side, so on a phone the camera never starts too close
   const len = Math.hypot(centre.x, centre.y, centre.z) || 1
+  const fit = len + (CLUSTER_R * focal) / (0.9 * m)
   Object.assign(sky.cam, aimAt(centre))
-  sky.cam.dist = sky.zoom = clamp(len + depth, DIST_MIN, DIST_MAX)
+  sky.cam.dist = sky.zoom = clamp(Math.max(ball, fit), DIST_MIN, DIST_MAX)
   sky.framed = true
 }
 
