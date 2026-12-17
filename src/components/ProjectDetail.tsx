@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import type { Project } from '../data/projects'
@@ -7,16 +7,19 @@ import { safeLink } from '../lib/links'
 import { useModal } from '../lib/modal'
 import ProjectMedia from './ProjectMedia'
 import StatLine from './StatLine'
+import { FocusStage } from '../ui'
 
 type Props = {
   project: Project
   onClose: () => void
   // puts keyboard focus back on the read more button that opened this
   onClosed: () => void
+  // where the read more button was on screen, the write-up grows out of that spot
+  from?: { x: number; y: number }
 }
 
 // the bigger write-up for one project, opened from the read more button on its card
-export default function ProjectDetail({ project, onClose, onClosed }: Props) {
+export default function ProjectDetail({ project, onClose, onClosed, from }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   // where the mouse went down, so dragging out of the panel while selecting text doesn't close it
@@ -25,6 +28,13 @@ export default function ProjectDetail({ project, onClose, onClosed }: Props) {
   // the link only shows when it's a real https address
   const demo = safeLink(project.demo)
   const blocks = parseDetails(project.details)
+
+  // sets the grow origin to the read more button, measured from the screen corner so the pop-in scale doesn't shift it
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el || !from) return
+    el.style.transformOrigin = `${from.x - el.offsetLeft}px ${from.y - el.offsetTop}px`
+  }, [from])
 
   // the page behind can't be scrolled, clicked or tabbed into, escape closes it, focus starts on the close button
   useModal(true, {
@@ -51,7 +61,10 @@ export default function ProjectDetail({ project, onClose, onClosed }: Props) {
 
   // drawn straight onto the page body, outside the parts that get frozen behind it
   return createPortal(
-    // faded sheet over the page, clicking it closes the write-up
+    <>
+    {/* blurs and dims the page behind the write-up */}
+    <FocusStage target={null} active zIndex={59} />
+    {/* faded sheet over the page, clicking it closes the write-up */}
     <div
       className="detail-backdrop fixed inset-0 z-[60] flex items-center justify-center bg-paper/95 p-3 md:p-8"
       onMouseDown={e => (pressedOutside.current = e.target === e.currentTarget)}
@@ -63,7 +76,7 @@ export default function ProjectDetail({ project, onClose, onClosed }: Props) {
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={keepFocusInside}
-        className="detail-panel flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl md:rounded-3xl border border-line bg-paper"
+        className="pop-in detail-panel flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl md:rounded-3xl border border-line bg-paper"
       >
         {/* top strip that stays put: which project this is, and the close button */}
         <div className="flex items-center justify-between gap-4 border-b border-line py-2 pl-4 pr-2 md:pl-6 md:pr-3">
@@ -134,6 +147,8 @@ export default function ProjectDetail({ project, onClose, onClosed }: Props) {
                 href={demo}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-press
+                data-magnetic
                 className="pill pill-accent"
                 aria-label={`Live demo of ${project.title} (opens in new tab)`}
               >
@@ -144,7 +159,8 @@ export default function ProjectDetail({ project, onClose, onClosed }: Props) {
           )}
         </div>
       </div>
-    </div>,
+    </div>
+    </>,
     document.body,
   )
 }

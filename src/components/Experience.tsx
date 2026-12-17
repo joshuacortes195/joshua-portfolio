@@ -1,3 +1,4 @@
+import { IconSwap } from '../ui'
 import { useId, useRef, useState } from 'react'
 import { jobs, type Job } from '../data/experience'
 import JobScene from './JobScene'
@@ -43,7 +44,7 @@ function JobCard({ job, startOpen }: { job: Job; startOpen: boolean }) {
         </div>
 
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={detailsId} className="pill glass mt-6">
-          {open ? 'Show less' : 'Read more'}
+          <IconSwap swapKey={open ? 'less' : 'more'}>{open ? 'Show less' : 'Read more'}</IconSwap>
         </button>
       </div>
     </article>

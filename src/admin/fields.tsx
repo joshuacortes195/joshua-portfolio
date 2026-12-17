@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { HoldButton, IconSwap } from '../ui'
 
 // a titled box that groups related fields
 export function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -166,7 +167,7 @@ export function FileButton({ label, accept, onPick }: { label: string; accept: s
           e.target.value = ''
         }}
       />
-      {label}
+      <IconSwap swapKey={label}>{label}</IconSwap>
     </label>
   )
 }
@@ -193,14 +194,10 @@ export function RowTools({ name, index, count, onMove, onDelete }: RowToolsProps
       >
         <ArrowDown size={18} aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        className="pill px-3"
-        onClick={() => window.confirm(`Delete ${name}?`) && onDelete()}
-        aria-label={`Delete ${name}`}
-      >
+      {/* delete needs a hold, so a stray tap can't remove the row */}
+      <HoldButton label={`Hold to delete ${name}`} onConfirm={onDelete} className="pill px-3">
         <Trash2 size={18} aria-hidden="true" />
-      </button>
+      </HoldButton>
     </div>
   )
 }

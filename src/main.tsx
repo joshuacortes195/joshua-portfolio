@@ -5,6 +5,10 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import './index.css'
 import App from './App.tsx'
+import { installInteractions } from './ui'
+
+// turns on the press pulse, toggle squash and magnetic buttons for the whole site
+installInteractions()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

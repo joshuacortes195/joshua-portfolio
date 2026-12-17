@@ -10,6 +10,7 @@ import { useModal } from '../lib/modal'
 import ProjectDetail from './ProjectDetail'
 import StatLine from './StatLine'
 import StarOdometer, { type OdometerHandle } from './StarOdometer'
+import { FocusStage, GlidePill } from '../ui'
 
 // the filter that shows every project
 const ALL = 'all'
@@ -176,7 +177,8 @@ type FocusProps = {
   label: string
   onClose: () => void
   onClosed: () => void
-  onReadMore: () => void
+  // hands over the middle of the read more button, so the write-up grows out of it
+  onReadMore: (from: { x: number; y: number }) => void
 }
 
 // the project pulled up big over the page: its clip with the scan line, what it is, and the buttons
@@ -204,7 +206,10 @@ function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: F
   }, [from])
 
   return createPortal(
-    // the dark sheet over the page, clicking it goes back to the map
+    <>
+    {/* blurs and dims the page behind the card, the card itself covers it */}
+    <FocusStage target={null} active zIndex={59} />
+    {/* the dark sheet over the page, clicking it goes back to the map */}
     <div className="focus-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
       <div ref={panel} role="dialog" aria-modal="true" aria-label={project.title} className="focus-panel glass">
         {/* the footage with the vision overlay: corners, the scan line and the camera label */}
@@ -242,17 +247,27 @@ function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: F
             {project.stat && <StatLine stat={project.stat} className="bay-stat" />}
             <div className="mt-5 flex flex-wrap gap-3">
               {demo && (
-                <a href={demo} target="_blank" rel="noopener noreferrer" className="pill pill-accent" aria-label={`Live demo of ${project.title} (opens in new tab)`}>
+                <a href={demo} target="_blank" rel="noopener noreferrer" data-press data-magnetic className="pill pill-accent" aria-label={`Live demo of ${project.title} (opens in new tab)`}>
                   Live demo
                 </a>
               )}
               {more && (
-                <button type="button" className="pill pill-on-ink" aria-haspopup="dialog" onClick={onReadMore}>
+                <button
+                  type="button"
+                  className="pill pill-on-ink"
+                  aria-haspopup="dialog"
+                  data-magnetic
+                  onClick={e => {
+                    // reads where the button sits so the write-up can grow out of it
+                    const r = e.currentTarget.getBoundingClientRect()
+                    onReadMore({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+                  }}
+                >
                   Read more
                 </button>
               )}
               {code && (
-                <a href={code} target="_blank" rel="noopener noreferrer" className="pill pill-on-ink" aria-label={`Code for ${project.title} (opens in new tab)`}>
+                <a href={code} target="_blank" rel="noopener noreferrer" data-press data-magnetic className="pill pill-on-ink" aria-label={`Code for ${project.title} (opens in new tab)`}>
                   View code
                 </a>
               )}
@@ -266,7 +281,8 @@ function Focus({ project, index, from, label, onClose, onClosed, onReadMore }: F
           <X size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
       </div>
-    </div>,
+    </div>
+    </>,
     document.body,
   )
 }
@@ -291,6 +307,10 @@ export default function Projects() {
   const [focus, setFocus] = useState<{ id: string; x: number; y: number } | null>(null)
   // the project whose full write-up is open
   const [reading, setReading] = useState<Project | null>(null)
+  // where the read more button was, the write-up grows out of that spot
+  const [readFrom, setReadFrom] = useState<{ x: number; y: number } | null>(null)
+  // the filter row, the glide pill measures its tabs from here
+  const filterRow = useRef<HTMLDivElement>(null)
   // the star that opened things, focus goes back to it on close
   const opener = useRef<HTMLButtonElement | null>(null)
   // how big the map window is, wider screens get three constellations across
@@ -544,7 +564,7 @@ export default function Projects() {
           <h2 className="display section-title mt-3">{site.projects.title}</h2>
         </div>
         {github && (
-          <a href={github} target="_blank" rel="noopener noreferrer" className="pill glass" aria-label="My GitHub (opens in new tab)">
+          <a href={github} target="_blank" rel="noopener noreferrer" data-press className="pill glass" aria-label="My GitHub (opens in new tab)">
             GitHub
           </a>
         )}
@@ -552,7 +572,9 @@ export default function Projects() {
 
       {/* filter buttons: picking one lights up that constellation, dims the rest and flies the map there */}
       {counted.length > 1 && (
-        <div data-reveal role="group" aria-label="Highlight projects by category" className="mt-8 flex flex-wrap gap-2">
+        <div ref={filterRow} data-reveal role="group" aria-label="Highlight projects by category" className="glide-host relative mt-8 flex flex-wrap gap-2">
+          {/* the pill that slides to the picked category, the tabs keep only their text color change */}
+          <GlidePill hostRef={filterRow} activeKey={filter} className="bg-ink" />
           {[{ id: ALL, label: 'All', count: list.length }, ...counted].map(c => (
             <button
               key={c.id}
@@ -711,15 +733,16 @@ export default function Projects() {
           label={label(focused.category)}
           onClose={() => setFocus(null)}
           onClosed={() => opener.current?.focus({ preventScroll: true })}
-          onReadMore={() => {
+          onReadMore={from => {
             setFocus(null)
+            setReadFrom(from)
             setReading(focused)
           }}
         />
       )}
 
       {/* the full write-up for one project, on top of the page */}
-      {reading && <ProjectDetail project={reading} onClose={() => setReading(null)} onClosed={() => opener.current?.focus({ preventScroll: true })} />}
+      {reading && <ProjectDetail project={reading} from={readFrom ?? undefined} onClose={() => setReading(null)} onClosed={() => opener.current?.focus({ preventScroll: true })} />}
     </section>
   )
 }

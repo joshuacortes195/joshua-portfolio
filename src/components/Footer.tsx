@@ -1,3 +1,4 @@
+import { IconSwap } from '../ui'
 import { useRef, useState } from 'react'
 import { site } from '../data/site'
 import { safeLink, sitePath } from '../lib/links'
@@ -82,27 +83,27 @@ export default function Footer() {
       <div className="glass mx-auto mt-10 md:mt-12 max-w-[40rem] rounded-3xl p-5 md:p-8">
         {/* email and social links */}
         <div data-reveal className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line pb-4">
-          <a href={`mailto:${site.email}`} className="link inline-block py-2 text-lg md:text-xl font-semibold tracking-tight break-all">
+          <a href={`mailto:${site.email}`} className="link inline-block py-2 min-h-11 text-lg md:text-xl font-semibold tracking-tight break-all">
             {site.email}
           </a>
           <ul className="flex gap-5 text-base">
             {github && (
               <li>
-                <a href={github} target="_blank" rel="noopener noreferrer" className="link inline-block py-2">
+                <a href={github} target="_blank" rel="noopener noreferrer" className="link inline-block py-2 min-h-11">
                   GitHub
                 </a>
               </li>
             )}
             {linkedin && (
               <li>
-                <a href={linkedin} target="_blank" rel="noopener noreferrer" className="link inline-block py-2">
+                <a href={linkedin} target="_blank" rel="noopener noreferrer" className="link inline-block py-2 min-h-11">
                   LinkedIn
                 </a>
               </li>
             )}
             {resume && (
               <li>
-                <a href={resume} target="_blank" rel="noopener noreferrer" className="link inline-block py-2">
+                <a href={resume} target="_blank" rel="noopener noreferrer" className="link inline-block py-2 min-h-11">
                   Resume
                 </a>
               </li>
@@ -191,12 +192,14 @@ export default function Footer() {
 
           {/* the note on the left, send button on the right */}
           <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* the send button, magnetic so it leans toward the mouse, the label blurs over to Sending when the form goes out */}
             <button
               type="submit"
               disabled={!canSubmit}
+              data-magnetic
               className="order-2 pill pill-accent disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed"
             >
-              {status === 'sending' ? 'Sending…' : site.contact.sendButton}
+              <IconSwap swapKey={status === 'sending' ? 'sending' : 'idle'}>{status === 'sending' ? 'Sending…' : site.contact.sendButton}</IconSwap>
             </button>
             {/* says why the button is gray while a field is still empty, its room is kept so the page doesn't shrink when it goes */}
             {status !== 'sent' && (

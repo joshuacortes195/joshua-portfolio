@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* the interaction kit: press pulse, glide pill, mask reveals, staged focus */
+@import "./ui/motion.css";
 
 /* design tokens for the whole site: midnight gold, near black with deep blue map lines and gold */
 :root {
@@ -33,10 +35,14 @@
   --focus: #E9B949;
   /* the flash when the menu screen turns on */
   --flash: #CFE0FF;
+  /* red for the hold to delete and sign out buttons */
+  --danger: #E5533D;
+  /* the interaction kit reads these three */
+  --ui-accent: var(--accent);
+  --ui-ink: var(--ink);
+  --ui-danger: var(--danger);
   /* the blue into gold gradient on the big words */
   --gold-gradient: linear-gradient(90deg, #4A8DFF 0%, #8FB6FF 45%, #E9B949 100%);
-  /* snappy ease-out shared by buttons, cards and the read more panel */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: dark;
 }
 
@@ -76,11 +82,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* blue highlight when you select text */
-::selection {
-  background: var(--accent);
-  color: var(--on-accent);
-}
 
 /* keeps anchor jumps from tucking under the menu button */
 section[id],
@@ -1056,10 +1057,6 @@ button, a, input, textarea {
       border-color 0.15s ease,
       color 0.15s ease;
   }
-  /* buttons sink a little when pressed */
-  .pill:not(:disabled):active {
-    transform: scale(0.97);
-  }
 
   /* filled blue pill, the main action */
   .pill-accent {
@@ -1097,7 +1094,6 @@ button, a, input, textarea {
     padding: 0 1rem;
   }
   .filter-pill[aria-pressed='true'] {
-    background: var(--ink);
     color: var(--paper);
   }
   /* project filter: the small number after the name, a bit quieter */
@@ -1134,11 +1130,10 @@ button, a, input, textarea {
     animation: backdrop-in 0.15s ease-out;
   }
 
-  /* project write-up: the panel never grows past the screen, and rises into place when it opens */
+  /* project write-up: the panel never grows past the screen, pop-in grows it out of its button */
   .detail-panel {
     max-height: 100%;
     box-shadow: 0 2.5rem 4rem -1.75rem rgb(13 13 13 / 0.5);
-    animation: detail-in 0.22s var(--ease-out);
   }
 
   /* project write-up: the part under the top strip scrolls on its own, and never drags the page along */
@@ -1631,14 +1626,6 @@ button, a, input, textarea {
 @keyframes wheel-in {
   from {
     opacity: 0;
-  }
-}
-
-/* the project write-up fades up into place */
-@keyframes detail-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem) scale(0.98);
   }
 }
 

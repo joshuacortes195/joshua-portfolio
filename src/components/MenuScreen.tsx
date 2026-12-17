@@ -27,8 +27,7 @@ export default function MenuScreen({ onNavigate }: { onNavigate: (section?: stri
       const split = SplitText.create('[data-menu-line]', { type: 'chars', aria: 'none' })
       const tl = gsap.timeline()
 
-      // the computer drops into place
-      tl.from(root.current, { opacity: 0, y: -10, scale: 0.96, duration: 0.2, ease: 'power2.out' })
+      // the grow out of the menu button is css now (pop-in on the wrapper), so the boot starts straight away
 
       // crt turning on: a bright line draws across, then opens up and fades
       tl.fromTo(
@@ -79,7 +78,7 @@ export default function MenuScreen({ onNavigate }: { onNavigate: (section?: stri
           ))}
           {LINKS.map(link => (
             <li key={link.name} data-menu-choice>
-              <a href={link.href} target="_blank" rel="noopener noreferrer" className="menu-choice">
+              <a href={link.href} target="_blank" rel="noopener noreferrer" data-press className="menu-choice">
                 <span aria-hidden="true">&gt;</span>
                 {link.name}
               </a>

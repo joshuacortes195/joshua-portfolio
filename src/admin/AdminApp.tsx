@@ -5,6 +5,7 @@ import TextTab from './TextTab'
 import ExperienceTab from './ExperienceTab'
 import ProjectsTab from './ProjectsTab'
 import ResumeTab from './ResumeTab'
+import { HoldButton, ProgressButton } from '../ui'
 
 const TOKEN_KEY = 'admin-token'
 const MARKER_KEY = 'admin-login-marker'
@@ -114,7 +115,7 @@ function Login({ error, onToken }: { error: string | null; onToken: (token: stri
           </p>
         )}
 
-        <a href="/api/auth/login" onClick={startLogin} className="pill pill-accent mt-8 w-full min-h-14 text-lg font-semibold">
+        <a href="/api/auth/login" onClick={startLogin} data-press data-magnetic className="pill pill-accent mt-8 w-full min-h-14 text-lg font-semibold">
           Sign in with GitHub
         </a>
 
@@ -301,7 +302,6 @@ function Dashboard({ token, onSignOut, onNotAllowed }: { token: string; onSignOu
 
   // throws away every edit since the last publish
   function discard() {
-    if (!window.confirm('Throw away all unpublished changes?')) return
     setContent(saved)
     setPending({ uploads: {}, deletes: [] })
     setStatus({ kind: 'idle', text: '' })
@@ -318,9 +318,7 @@ function Dashboard({ token, onSignOut, onNotAllowed }: { token: string; onSignOu
             <button type="button" className="pill pill-accent" onClick={() => window.location.reload()}>
               Try again
             </button>
-            <button type="button" className="pill" onClick={onSignOut}>
-              Sign out
-            </button>
+            <HoldButton label="Hold to sign out" onConfirm={onSignOut} className="pill">Sign out</HoldButton>
           </div>
         </div>
       </main>
@@ -349,9 +347,7 @@ function Dashboard({ token, onSignOut, onNotAllowed }: { token: string; onSignOu
             View site
           </a>
           <span className="meta text-ink-soft">{user}</span>
-          <button type="button" className="pill" onClick={onSignOut}>
-            Sign out
-          </button>
+          <HoldButton label="Hold to sign out" onConfirm={onSignOut} className="pill">Sign out</HoldButton>
         </div>
       </header>
 
@@ -388,18 +384,9 @@ function Dashboard({ token, onSignOut, onNotAllowed }: { token: string; onSignOu
           </p>
           <div className="flex gap-2">
             {dirty && !working && (
-              <button type="button" className="pill" onClick={discard}>
-                Discard
-              </button>
+              <HoldButton label="Hold to throw away unpublished changes" onConfirm={discard} className="pill">Discard</HoldButton>
             )}
-            <button
-              type="button"
-              className="pill pill-accent font-semibold disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed"
-              disabled={!dirty || working}
-              onClick={handlePublish}
-            >
-              {working ? 'Publishing…' : 'Publish'}
-            </button>
+            <ProgressButton onRun={handlePublish} workingLabel="Publishing…" className="pill pill-accent font-semibold disabled:bg-mute disabled:border-mute disabled:text-ink-soft disabled:cursor-not-allowed" disabled={!dirty || working}>Publish</ProgressButton>
           </div>
         </div>
       </div>

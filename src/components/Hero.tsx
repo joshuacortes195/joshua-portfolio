@@ -168,12 +168,14 @@ export default function Hero({ ready }: { ready: boolean }) {
               scrollToSection('projects')
               history.replaceState(null, '', '#projects')
             }}
+            data-press
+            data-magnetic
             className="pill pill-accent min-h-13 px-7 text-base font-semibold"
           >
             See my projects
           </a>
           {resume && (
-            <a href={resume} target="_blank" rel="noopener noreferrer" className="pill glass min-h-13 px-7 text-base font-semibold">
+            <a href={resume} target="_blank" rel="noopener noreferrer" data-press data-magnetic className="pill glass min-h-13 px-7 text-base font-semibold">
               {site.hero.resumeButton}
             </a>
           )}

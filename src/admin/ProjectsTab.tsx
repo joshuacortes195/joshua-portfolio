@@ -8,6 +8,7 @@ import { detectStack } from './stack'
 import { readmeToDetails } from './readme'
 import { toMp4 } from './video'
 import { Group, Text, Area, Select, List, Check, FileButton, RowTools } from './fields'
+import { HoldButton, ProgressButton, SkeletonLines, SkeletonSwap } from '../ui'
 import { moveItem } from './list'
 
 type Props = {
@@ -203,9 +204,9 @@ function MediaEditor({ project, edit, current, files }: Pick<EditorProps, 'proje
         />
         {media?.kind === 'video' && <FileButton label="Change still image" accept="image/jpeg,image/png,image/webp" onPick={pickPoster} />}
         {media && (
-          <button type="button" className="pill" onClick={remove}>
+          <HoldButton label="Hold to remove this media" onConfirm={remove} className="pill">
             Remove
-          </button>
+          </HoldButton>
         )}
       </div>
       <p className="meta text-ink-soft">
@@ -297,12 +298,12 @@ function ProjectEditor({ project, edit, current, files, token, topic, categories
       {/* fills the tags in from the repo's code, or the read more text from its README, only when there is a repo link */}
       {project.github && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="pill disabled:opacity-50" onClick={pullTags} disabled={tagState === 'loading'}>
-            {tagState === 'loading' ? 'Reading the repo…' : 'Update tags from GitHub'}
-          </button>
-          <button type="button" className="pill disabled:opacity-50" onClick={pullDetails} disabled={readmeState === 'loading'}>
-            {readmeState === 'loading' ? 'Reading the README…' : 'Fill read more text from README'}
-          </button>
+          <ProgressButton onRun={pullTags} workingLabel="Reading the repo…" className="pill disabled:opacity-50" disabled={tagState === 'loading'}>
+            Update tags from GitHub
+          </ProgressButton>
+          <ProgressButton onRun={pullDetails} workingLabel="Reading the README…" className="pill disabled:opacity-50" disabled={readmeState === 'loading'}>
+            Fill read more text from README
+          </ProgressButton>
           {(tagState === 'error' || readmeState === 'error') && (
             <p role="alert" className="meta">
               Couldn't read that repo. Check the link below.
@@ -444,12 +445,13 @@ export default function ProjectsTab({ content, change, files, token }: Props) {
             {repos ? 'Hide my repos' : 'Import from GitHub'}
           </button>
         </div>
-        {repos === 'loading' && <p className="meta">Loading your repos…</p>}
         {repos === 'error' && (
           <p role="alert" className="meta">
             Couldn't load your repos. Try again.
           </p>
         )}
+        {/* the repo list shows grey lines while it loads, then the rows slide in where they were */}
+        <SkeletonSwap loading={repos === 'loading'} skeleton={<SkeletonLines lines={3} className="py-3" />}>
         {Array.isArray(repos) && (
           <ul className="border-b border-ink">
             {repos.map(repo => (
@@ -465,14 +467,15 @@ export default function ProjectsTab({ content, change, files, token }: Props) {
                 {taken.has(repo.html_url.toLowerCase()) ? (
                   <span className="meta text-ink-soft">Already added</span>
                 ) : (
-                  <button type="button" className="pill disabled:opacity-50" onClick={() => importRepo(repo)} disabled={importing !== ''}>
-                    {importing === repo.html_url ? 'Reading the repo…' : 'Add'}
-                  </button>
+                  <ProgressButton onRun={() => importRepo(repo)} workingLabel="Reading the repo…" className="pill disabled:opacity-50" disabled={importing !== ''}>
+                    Add
+                  </ProgressButton>
                 )}
               </li>
             ))}
           </ul>
         )}
+        </SkeletonSwap>
       </Group>
 
       <Group title="Projects">
