@@ -7,7 +7,6 @@ import Education from './components/Education'
 import Footer from './components/Footer'
 import BootIntro from './components/BootIntro'
 import CvCursor from './components/CvCursor'
-import TopoBackground from './components/TopoBackground'
 import { gsap, ScrollTrigger, useGSAP, reducedMotion } from './lib/motion'
 import { startSmoothScroll, lockScroll, scrollToSection } from './lib/scroll'
 import { shouldBoot } from './lib/boot'
@@ -68,9 +67,6 @@ export default function App() {
 
   return (
     <>
-      {/* the moving map behind the whole site */}
-      <TopoBackground />
-
       {/* lets keyboard users jump past the menu */}
       <a href="#main-content" className="skip-link">
         Skip to content

@@ -138,16 +138,6 @@ button, a, input, textarea {
 
 /* our own classes, kept in a layer so tailwind utilities still win */
 @layer components {
-  /* the map canvas, fixed behind the whole page */
-  .topo-bg {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: -1;
-    pointer-events: none;
-  }
-
   /* frosted glass panel over the map */
   .glass {
     background: var(--card-bg);
@@ -305,10 +295,10 @@ button, a, input, textarea {
     background: radial-gradient(ellipse at 60% 55%, rgb(18 32 64 / 0.85) 0%, rgb(5 7 12 / 0.9) 70%);
     overflow: hidden;
   }
-  /* on a phone the map is taller so it feels roomy */
+  /* on a phone the map leaves room above and below it to scroll the page */
   @media (max-width: 639px) {
     .star-map {
-      height: 76svh;
+      height: 66svh;
     }
   }
   .star-sky > ul {
@@ -323,8 +313,8 @@ button, a, input, textarea {
     isolation: isolate;
     overflow: hidden;
     overflow: clip;
-    /* vertical swipes go to the page so the map never traps a scroll, sideways drags turn the sky */
-    touch-action: pan-y;
+    /* every swipe on the map turns the sky, the page only scrolls from outside it */
+    touch-action: none;
     cursor: grab;
     user-select: none;
     outline-offset: -4px;

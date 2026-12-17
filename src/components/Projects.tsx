@@ -69,14 +69,14 @@ const DIST_MAX = 3000
 // the camera can't tip past this pitch, so the sky never flips over
 const PITCH_MAX = 1.36
 // radians the sky turns for each pixel dragged
-const DRAG_TURN = 0.0055
+const DRAG_TURN = 0.00385
 // how fast the inertia after a drag or key slows down, per second
 const FRICTION = 3
 // how hard an arrow key pushes, in radians per second, and how far it moves for people who ask for less motion
 const KEY_KICK = 0.8
 const KEY_STEP = 0.12
 // radians the sky turns for each unit of sideways wheel scroll
-const WHEEL_TURN = 0.0035
+const WHEEL_TURN = 0.00245
 // how fast the zoom eases toward where the wheel or keys set it
 const ZOOM_RATE = 8
 // how long a fly to a constellation or star takes, in ms
