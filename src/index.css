@@ -486,6 +486,18 @@ button, a, input, textarea {
   .star-group.is-dim {
     opacity: calc(var(--a, 1) * 0.2);
   }
+  /* a name that would collide or run off the edge fades out, hovering or focusing its star brings it back */
+  .star-group.is-quiet,
+  .star-group.is-quiet.is-dim {
+    opacity: 0;
+  }
+  .star.is-quiet b {
+    opacity: 0;
+  }
+  .star.is-quiet:hover b,
+  .star.is-quiet:focus-visible b {
+    opacity: 1;
+  }
   /* a star: a glowing dot with a ring pulsing out of it and the project's name beside it */
   .star {
     position: absolute;

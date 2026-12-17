@@ -235,6 +235,8 @@ type Sky = {
   hover: string | null
   // every pointer down on the map, for dragging and pinching
   pts: Map<number, { x: number; y: number }>
+  // measured name widths, kept so the label check doesn't measure every frame
+  widths: Record<string, number>
   // what the current press is doing, and how fast it was moving
   gest: { x: number; y: number; moved: boolean; at: number; vyaw: number; vpitch: number; gap: number; dist: number }
 }
@@ -253,8 +255,15 @@ function createSky(): Sky {
     readout: () => {},
     hover: null,
     pts: new Map(),
+    widths: {},
     gest: { x: 0, y: 0, moved: false, at: 0, vyaw: 0, vpitch: 0, gap: 1, dist: DIST_START },
   }
+}
+
+// the width of a name, measured the first time and kept after that
+function widthOf(sky: Sky, key: string, el: HTMLElement) {
+  if (sky.widths[key] === undefined) sky.widths[key] = el.offsetWidth
+  return sky.widths[key]
 }
 
 // the projection for the sky as it is now, used by things that need one spot in the middle of the frame
@@ -402,6 +411,9 @@ function paint(sky: Sky) {
 
   // every star: hidden when it's behind the camera, otherwise moved, sized and dimmed by its depth
   const spots = new Map<string, Spot>()
+  // the stars in front that the labels are checked against, and the constellations with a star on screen
+  const shown: { el: HTMLElement; sp: Spot; id: string }[] = []
+  const lit = new Set<string>()
   for (const s of scene.stars) {
     const sp = at(s.p)
     spots.set(s.project.id, sp)
@@ -410,13 +422,13 @@ function paint(sky: Sky) {
     // hidden also takes it out of the tab order
     el.hidden = !sp.front
     if (!sp.front) continue
+    if (sp.sx >= 0 && sp.sx <= w && sp.sy >= 0 && sp.sy <= h) lit.add(s.group)
+    shown.push({ el, sp, id: s.project.id })
     el.style.transform = `translate3d(${sp.sx}px, ${sp.sy}px, 0) translate(-50%, -50%)`
     // nearer stars sit on top of farther ones
     el.style.zIndex = String(Math.round(4000 - sp.z))
     el.style.setProperty('--k', grow(sp.z).toFixed(3))
     el.style.setProperty('--a', bright(sp.z).toFixed(3))
-    // the name flips to the left side near the right edge so it stays on the window
-    el.classList.toggle('is-flipped', sp.sx > w * 0.72)
   }
 
   // the lines joining each constellation, faded by the depth of their two ends
@@ -448,6 +460,37 @@ function paint(sky: Sky) {
     name.style.transform = `translate3d(${anchor.sx}px, ${anchor.sy}px, 0) translate(-50%, calc(-100% - 26px))`
     name.style.setProperty('--a', bright(anchor.z).toFixed(3))
   })
+
+  // the name labels: a name too close to the window edge fades out, and of two names that would collide the nearer one wins
+  const labels: { el: HTMLElement; box: Box; prio: number; depth: number; edge: boolean }[] = []
+  const gap = w < 640 ? 28 : 34
+  const EDGE = 24
+  const edgeNear = (sp: Spot) => !sp.front || sp.sx < EDGE || sp.sx > w - EDGE || sp.sy < EDGE || sp.sy > h - EDGE
+  for (const { el, sp, id } of shown) {
+    const nameEl = el.querySelector<HTMLElement>('b')
+    if (!nameEl) continue
+    const nw = widthOf(sky, `star:${id}`, nameEl)
+    // a name that would run past the right edge flips to the left of its star
+    const flip = sp.sx + gap + nw > w - 8
+    el.classList.toggle('is-flipped', flip)
+    const left = flip ? sp.sx - gap - nw : sp.sx + gap
+    labels.push({ el, box: { x: left + nw / 2, y: sp.sy, w: nw, h: 16 }, prio: 1, depth: sp.z, edge: edgeNear(sp) })
+  }
+  for (const c of scene.clusters) {
+    const name = els[`name:${c.id}`] as HTMLElement | null | undefined
+    const anchor = spots.get(c.anchor.project.id)
+    if (!name || !anchor || !anchor.front) continue
+    const cw = widthOf(sky, `name:${c.id}`, name)
+    labels.push({ el: name, box: { x: anchor.sx, y: anchor.sy - 33, w: cw, h: 14 }, prio: 0, depth: anchor.z, edge: edgeNear(anchor) })
+  }
+  // constellation names go first, then stars nearest first, a name that collides with one already placed fades out
+  labels.sort((a, b) => a.prio - b.prio || a.depth - b.depth)
+  const placedNames: Box[] = []
+  for (const l of labels) {
+    const quiet = l.edge || placedNames.some(q => overlaps(l.box, q, 2))
+    if (!quiet) placedNames.push(l.box)
+    l.el.classList.toggle('is-quiet', quiet)
+  }
 
   // the edge pills: one per constellation that's off screen or behind the camera
   const mapEl = els.map as HTMLElement | null | undefined
@@ -492,8 +535,8 @@ function paint(sky: Sky) {
       const arrow = els[`arrow:${c.id}`] as HTMLElement | null | undefined
       if (!pill || !arrow) return
       const s = at(c.centre)
-      // it's in front and on screen, so no pill
-      if (s.front && s.sx >= 0 && s.sx <= w && s.sy >= 0 && s.sy <= h) {
+      // one of its stars is on screen, so no pill
+      if (lit.has(c.id)) {
         pill.hidden = true
         return
       }
@@ -797,6 +840,8 @@ export default function Projects() {
     if (!el) return
     const watcher = new ResizeObserver(([entry]) => {
       setSize({ w: entry.contentRect.width, h: entry.contentRect.height })
+      // the name font can change with the window, so the widths get measured again
+      sky.widths = {}
       kick(sky)
     })
     watcher.observe(el)
