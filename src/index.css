@@ -1392,8 +1392,7 @@ button, a, input, textarea {
     display: flex;
     gap: 1ch;
     margin-top: 0.375rem;
-    /* takes up no room of its own, it lives in the gap before the next field */
-    margin-bottom: calc(-0.375rem - 1.5em);
+    /* sits in normal flow so the form's gap comes after it, no overlap with the next label */
     font-family: var(--font-mono);
     font-size: 0.75rem;
     line-height: 1.5;

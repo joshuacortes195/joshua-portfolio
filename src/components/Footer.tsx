@@ -167,7 +167,7 @@ export default function Footer() {
                   aria-describedby={emailBad ? 'contact-email-error' : undefined}
                 />
                 {/* what's wrong with the email, read out with the field */}
-                {/* always there but hidden until needed, it sits in the gap under the field so nothing moves when it shows */}
+                {/* always there but hidden until needed, its room is kept so nothing moves when it shows and the form gap sits under it */}
                 <p id="contact-email-error" className={`field-error ${emailBad ? '' : 'invisible'}`}>
                   <span aria-hidden="true">!</span>
                   Enter a valid email, like name@company.com
