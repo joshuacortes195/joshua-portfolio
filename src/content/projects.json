@@ -52,8 +52,8 @@
     "id": "event-horizon",
     "title": "Event Horizon",
     "description": "A real-time black hole you can fly around and spin up in the browser, with every pixel a light ray traced through curved space.",
-    "stat": "Matches general relativity to 1 part in 100,000",
-    "details": "Event Horizon is a real-time black hole you can fly around in the browser. Every pixel is a light ray traced through curved space in a WebGL2 shader, checked pixel by pixel against a C++ reference tracer that matches general relativity to 1 part in 100,000. A spin slider turns it into a spinning (Kerr) black hole, and a bloom pass gives the gold disk a film look. When the view holds still, 16 slightly shifted frames are averaged so every edge comes out smooth.",
+    "stat": "C++ reference matches key relativity results to 1 part in 100,000",
+    "details": "Event Horizon is a real-time black hole you can fly around in the browser. Every pixel is a light ray traced through curved space in a WebGL2 shader, checked pixel by pixel against a C++ reference tracer. That tracer matches key results from general relativity to 1 part in 100,000. The glow and gas on top are for looks. A spin slider turns it into a spinning (Kerr) black hole, and a bloom pass gives the gold disk a film look. When the view holds still, 16 slightly shifted frames are averaged so every edge comes out smooth.",
     "category": "simulation",
     "tags": [
       "C++17",
@@ -101,7 +101,7 @@
     "id": "gravity-sandbox",
     "title": "Gravity Sandbox",
     "description": "N-body gravity in the browser, written in C++ and compiled to WebAssembly.",
-    "stat": "SIMD 2.44x faster · 3.26x on 4 threads · 44 physics tests",
+    "stat": "SIMD 2.44x faster · 3.26x on 4 threads in a benchmark · 44 physics tests",
     "details": "Watch two galaxies collide, a black hole shred a star cluster, or three bodies chase each other round a figure eight. A C++17 core with a Barnes-Hut octree does the physics, three.js draws it straight from WebAssembly memory, and a React panel changes speed, accuracy and star count. The galaxies have glowing gas and crowds of faint stars, the planets leave orbit trails, and the black hole bends the light behind it. Click to drop in a new body, and a live readout shows how well energy holds while it runs.\n\nResults\n\n- WebAssembly SIMD makes brute force 2.44x faster\n- The tree walk is split across threads, 3.26x faster on 4 threads for a 10,000 star disk\n- 44 tests check the physics",
     "category": "simulation",
     "tags": [
@@ -175,9 +175,9 @@
   {
     "id": "bird-identifier",
     "title": "Bird Identifier",
-    "description": "Fine-tuned ConvNeXt-V2 model that classifies 555 North American bird species.",
-    "stat": "89.00% top-1 · 98.78% top-5 · 24,633 test images · 555 species",
-    "details": "Bird Identifier names 555 North American bird species from one photo. You upload a picture and get the most likely species with a confidence score, the other top possibilities, a Wikipedia summary and the species' conservation status. I do computer vision work at my internship and shoot wildlife photos myself, so I wanted an end-to-end vision project of my own.\n\nWhat I built\n\n- A ConvNeXt-V2-Base model (about 88.3M parameters) fine-tuned on the NABirds dataset with Mixup, CutMix, label smoothing and EMA\n- Evaluation with temperature scaling for calibration and Grad-CAM overlays to see what the model looks at\n- A FastAPI service that runs on ONNX Runtime with no PyTorch, with upload limits and rate limiting\n- A React front end that resizes photos in the browser and pulls species info from Wikipedia and Wikidata\n- A Docker image on Render for the API, and Vercel for the front end\n\nResults\n\n- 89.00% top-1 and 98.78% top-5 accuracy on 24,633 test images\n- Trained on 21,519 images in about 3.3 hours on one RTX 3060\n- Expected calibration error went from 0.134 to 0.037 after temperature scaling\n- ONNX fp32 runs at 145 ms p50 on the CPU, against 198 ms for PyTorch\n- 62 automated tests\n\nLimits\n\nThe free host only fits the 85.6 MB INT8 model, which is slower than fp32, and the first request after idle takes 30 to 60 seconds. Rare classes are weak: some have only 3 to 9 training images.",
+    "description": "Fine-tuned ConvNeXt-V2 model that names North American birds from a photo, across 555 categories.",
+    "stat": "89.00% top-1 · 98.78% top-5 · 24,633 test images · 555 categories",
+    "details": "Bird Identifier names North American birds from one photo. It knows 555 categories covering about 400 species, since some birds look different by age or sex. You upload a picture and get the most likely species with a confidence score, the other top possibilities, a Wikipedia summary and the species' conservation status. I do computer vision work at my internship and shoot wildlife photos myself, so I wanted an end-to-end vision project of my own.\n\nWhat I built\n\n- A ConvNeXt-V2-Base model (about 88.3M parameters) fine-tuned on the NABirds dataset with Mixup, CutMix, label smoothing and EMA\n- Evaluation with temperature scaling for calibration and Grad-CAM overlays to see what the model looks at\n- A FastAPI service that runs on ONNX Runtime with no PyTorch, with upload limits and rate limiting\n- A React front end that resizes photos in the browser and pulls species info from Wikipedia and Wikidata\n- A Docker image on Render for the API, and Vercel for the front end\n\nResults\n\n- 89.00% top-1 and 98.78% top-5 accuracy on 24,633 test images, measured on the full model\n- Trained on 21,519 images in about 3.3 hours on one RTX 3060\n- Expected calibration error went from 0.134 to 0.037 after temperature scaling, in offline tests\n- ONNX fp32 runs at 145 ms p50 on the CPU, against 198 ms for PyTorch\n- 62 automated tests\n\nLimits\n\nThe free host only fits the 85.6 MB INT8 model, which is slower than fp32, and the first request after idle takes 30 to 60 seconds. Rare classes are weak: some have only 3 to 9 training images.",
     "category": "ai-ml",
     "tags": [
       "Python",
@@ -200,8 +200,8 @@
     "id": "stock-predictor",
     "title": "Stock Movement Predictor",
     "description": "Weekly S&P 500 stock ranker that retrains itself and trades a paper account.",
-    "stat": "28.9% a year in backtests · SPY 17.9% · 87 tests",
-    "details": "Every week this ranks about 500 S&P 500 stocks by how likely each one is to beat the others, and a bot holds the top 20 in a $100,000 paper account. My first version predicted whether one stock would go up or down, and the honest result was that it never beat always guessing up. So I asked a better question: which stocks will do better than the rest next week.\n\nWhat I built\n\n- A blend of two LightGBM models, one trained on raw return and one on return adjusted for volatility\n- A walk-forward backtest with trading costs that adds back 102 stocks that later left the index\n- Automation on GitHub Actions: it relearns when each week's result comes in and does a full retrain every Saturday. A new model only goes live if it beats the current one on 13 recent weeks neither trained on\n- A Flask and React app where you look up a ticker and get the first version's prediction, with accounts and a watchlist\n\nResults\n\n- I picked the model on 2018 to 2023 and checked it on 2024 to November 2026. There the top 20 returned 28.9% a year after costs, against 17.9% for SPY\n- Sharpe ratio of 1.34 against 1.10 for SPY\n- 305,615 weekly rows over 714 weeks and 596 tickers\n- 87 automated tests\n\nLimits\n\nThese are backtest numbers, not real money. The edge is small, the top 20 swings more than the index, and 2024 to 2026 was a strong market. Prices for some bankrupt and bought-out companies are missing, which flatters the results a little. The up or down predictions in the app still don't beat guessing. This is an educational project, not investment advice.",
+    "stat": "Ranks about 500 stocks a week · retrains itself · 89 tests",
+    "details": "Every week this ranks about 500 S&P 500 stocks by how likely each one is to beat the others, and a bot holds the top 20 in a $100,000 paper account. My first version predicted whether one stock would go up or down, and the honest result was that it never beat always guessing up. So I asked a better question: which stocks will do better than the rest next week.\n\nWhat I built\n\n- A blend of two LightGBM models, one trained on raw return and one on return adjusted for volatility\n- A walk-forward backtest with trading costs that adds back 102 stocks that later left the index\n- Automation on GitHub Actions: it relearns when each week's result comes in and does a full retrain every Saturday. A new model only goes live if it beats the current one on 13 recent weeks neither trained on\n- A Flask and React app where you look up a ticker and get the first version's prediction, with accounts and a watchlist\n\nResults\n\n- I picked the model on 2018 to 2023 and checked it on 2024 to November 2026. There the top 20 beat SPY after costs, but reruns of the same model landed between 19.7% and 32.2% a year against 17.9% for SPY, so I treat it as a range and not one number\n- 305,615 weekly rows over 714 weeks and 596 tickers\n- 89 automated tests\n\nLimits\n\nThese are backtest numbers, not real money. The edge is small, the top 20 swings more than the index, and 2024 to 2026 was a strong market. Prices for some bankrupt and bought-out companies are missing, and I'm repairing the price history of renamed companies now, which can move the results. The up or down predictions in the app still don't beat guessing. This is an educational project, not investment advice.",
     "category": "ai-ml",
     "tags": [
       "Python",
@@ -225,7 +225,7 @@
   {
     "id": "asteroids",
     "title": "Asteroids Game",
-    "description": "Multiplayer space shooter with three game modes on a 9-thread engine.",
+    "description": "Multiplayer space shooter with three game modes. The Java version runs on 9 threads, and the demo is a browser version.",
     "category": "games",
     "tags": [
       "Java",
@@ -265,14 +265,20 @@
   {
     "id": "wordle-clone",
     "title": "Wordle Game Clone",
-    "description": "Browser Wordle clone with 5,700+ words and custom word lists.",
+    "description": "Wordle in plain JavaScript, with 5,700+ words, five themes and custom word lists.",
     "category": "games",
     "tags": [
       "JavaScript",
       "HTML",
       "CSS"
     ],
-    "demo": "https://wordle-clone.lovable.app/"
+    "demo": "https://joshua-portfolio195.netlify.app/play/wordle/",
+    "media": {
+      "kind": "video",
+      "src": "/media/wordle-clone.mp4",
+      "poster": "/media/wordle-clone.jpg",
+      "alt": "A Wordle board with a few guesses filled in green, yellow and gray"
+    }
   },
   {
     "id": "pacman-ai",
