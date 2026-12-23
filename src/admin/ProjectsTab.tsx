@@ -22,7 +22,7 @@ type Props = {
 // my github username, repos under any other name belong to someone else
 const ME = REPO.split('/')[0].toLowerCase()
 
-// turns a title into a url friendly id, like "Book App" into "book-app"
+// turns a title into a url friendly id, like "Bible App" into "bible-app"
 function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project'
 }
