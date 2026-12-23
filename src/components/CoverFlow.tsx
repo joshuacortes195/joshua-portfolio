@@ -149,6 +149,8 @@ export default function CoverFlow({ projects, onOpen }: Props) {
             <button
               key={p.id}
               type="button"
+              // the fly in finds each project's card by this
+              data-project={p.id}
               className={`flow-card ${isFront ? 'is-front' : ''}`}
               style={{
                 transform: `translateX(${x.toFixed(1)}px) translateZ(${depth.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg)`,

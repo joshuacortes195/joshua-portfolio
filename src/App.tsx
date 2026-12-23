@@ -5,45 +5,23 @@ import Projects from './components/Projects'
 import Experience from './components/Experience'
 import Education from './components/Education'
 import Footer from './components/Footer'
-import BootIntro from './components/BootIntro'
 import CvCursor from './components/CvCursor'
 import { gsap, ScrollTrigger, useGSAP, reducedMotion } from './lib/motion'
-import { startSmoothScroll, lockScroll, scrollToSection } from './lib/scroll'
-import { shouldBoot } from './lib/boot'
+import { startSmoothScroll, scrollToSection } from './lib/scroll'
+import { shouldEnter } from './lib/entrance'
 
 export default function App() {
-  // intro shows on the first visit of a session
-  const [showIntro, setShowIntro] = useState(shouldBoot)
-  // flips to true when the hero is allowed to animate in
-  const [ready, setReady] = useState(() => !showIntro)
+  // the fly in plays on the first visit of a session, worked out once
+  const [flyIn] = useState(shouldEnter)
 
   // smooth scrolling for the whole page
   useEffect(() => startSmoothScroll(), [])
 
-  // no scrolling while the intro covers the page
+  // a shared link like /#projects opens at that section
   useEffect(() => {
-    lockScroll(!ready)
-    return () => lockScroll(false)
-  }, [ready])
-
-  // the intro always opens over the top of the page, not over a scroll spot the browser remembered
-  useEffect(() => {
-    if (!showIntro) return
-    const before = history.scrollRestoration
-    history.scrollRestoration = 'manual'
-    // a link straight to a section keeps its place
-    if (!window.location.hash) window.scrollTo(0, 0)
-    return () => {
-      history.scrollRestoration = before
-    }
-  }, [showIntro])
-
-  // a shared link like /#projects opens at that section, once the intro is out of the way
-  useEffect(() => {
-    if (!ready) return
     const id = window.location.hash.slice(1)
     if (id) scrollToSection(id, true)
-  }, [ready])
+  }, [])
 
   // anything marked data-reveal un-blurs into place when scrolled to
   useGSAP(() => {
@@ -72,14 +50,11 @@ export default function App() {
         Skip to content
       </a>
 
-      {/* boot-up screen on top of everything */}
-      {showIntro && <BootIntro onReveal={() => setReady(true)} onDone={() => setShowIntro(false)} />}
-
       <Header />
 
       {/* every section of the page, top to bottom */}
       <main id="main-content" tabIndex={-1}>
-        <Hero ready={ready} />
+        <Hero flyIn={flyIn} />
         <Experience />
         <Education />
         <Projects />

@@ -134,9 +134,8 @@ export default function TextTab({ content, change }: Props) {
         <Text label="Message after sending" value={site.contact.sentMessage} onChange={v => change(d => void (d.site.contact.sentMessage = v))} />
       </Group>
 
-      {/* what the little computers print */}
+      {/* what the little menu computer prints */}
       <Group title="Boot screens">
-        <List label="Intro boot log" lines value={site.boot.intro} onChange={v => change(d => void (d.site.boot.intro = v))} />
         <List label="Menu boot log" lines rows={3} value={site.boot.menu} onChange={v => change(d => void (d.site.boot.menu = v))} />
         <Text label="Menu question" value={site.boot.menuPrompt} onChange={v => change(d => void (d.site.boot.menuPrompt = v))} />
       </Group>

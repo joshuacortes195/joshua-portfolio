@@ -26,7 +26,7 @@ export function startSmoothScroll() {
   }
 }
 
-// freezes the page while the boot intro is showing or the menu is open
+// freezes the page while the menu or a write-up is open
 export function lockScroll(locked: boolean) {
   document.documentElement.style.overflow = locked ? 'hidden' : ''
   if (locked) lenis?.stop()
