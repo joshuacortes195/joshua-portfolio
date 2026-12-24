@@ -69,6 +69,8 @@ type Sky = {
   vel: { yaw: number; pitch: number }
   // the distance the zoom eases toward
   zoom: number
+  // how far back the fade starts, so a zoomed out chart stays as bright
+  push: number
   // a camera flight in progress, or null
   fly: Fly | null
   // the frame that's waiting to run, zero when the loop is asleep
@@ -98,6 +100,7 @@ function createSky(): Sky {
     cam: { yaw: 0.4, pitch: 0.18, dist: DIST_START },
     vel: { yaw: 0, pitch: 0 },
     zoom: DIST_START,
+    push: 0,
     fly: null,
     raf: 0,
     last: 0,
@@ -127,7 +130,7 @@ function spotOf(sky: Sky, p: P): { sp: Spot; w: number; h: number } | null {
   return { sp: spot(p, basis(sky.cam), h / 2 / TAN_HALF, w, h), w, h }
 }
 
-// faces the first constellation and backs the camera off so the sky ball spills past the window edges
+// faces the first constellation and backs the camera off so the whole sky ball fits the window
 function frameFirst(sky: Sky, centre: P) {
   const view = sky.els.view as HTMLElement | null | undefined
   if (!view || !view.clientHeight) return
@@ -135,14 +138,16 @@ function frameFirst(sky: Sky, centre: P) {
   const h = view.clientHeight
   const m = Math.min(w, h)
   const focal = h / 2 / TAN_HALF
-  // the sky ball should project to about 1.2 times the smaller side so the whole chart reads at once, a ball of radius R at distance d spans f * R / sqrt(d^2 - R^2)
-  const back = (focal * LOOK_R) / (0.6 * m)
+  // the sky ball should project to about the size of the smaller side so the whole chart reads at once, a ball of radius R at distance d spans f * R / sqrt(d^2 - R^2)
+  const back = (focal * LOOK_R) / (0.48 * m)
   const ball = Math.sqrt(LOOK_R * LOOK_R + back * back)
   // the first constellation keeps fitting inside the smaller side, so on a phone the camera never starts too close
   const len = Math.hypot(centre.x, centre.y, centre.z) || 1
-  const fit = len + (CLUSTER_R * focal) / (0.6 * m)
+  const fit = len + (CLUSTER_R * focal) / (0.48 * m)
   Object.assign(sky.cam, aimAt(centre))
   sky.cam.dist = sky.zoom = clamp(Math.max(ball, fit), DIST_MIN, DIST_MAX)
+  // the fade was tuned from 2050 out, so it moves back by however much further this is
+  sky.push = Math.max(0, sky.cam.dist - 2050)
   sky.framed = true
 }
 
@@ -271,7 +276,7 @@ function paint(sky: Sky) {
         const s = at(d)
         if (!s.front) continue
         // far specks are smaller and dimmer, and none grow past a pin prick so the project stars stay the focus
-        ctx.globalAlpha = d.opacity * bright(s.z)
+        ctx.globalAlpha = d.opacity * bright(s.z, sky.push)
         ctx.beginPath()
         ctx.arc(s.sx, s.sy, Math.min(1.6, d.size * grow(s.z)), 0, Math.PI * 2)
         ctx.fill()
@@ -299,7 +304,7 @@ function paint(sky: Sky) {
     // nearer stars sit on top of farther ones
     el.style.zIndex = String(Math.round(4000 - sp.z))
     el.style.setProperty('--k', grow(sp.z).toFixed(3))
-    el.style.setProperty('--a', bright(sp.z).toFixed(3))
+    el.style.setProperty('--a', bright(sp.z, sky.push).toFixed(3))
   }
 
   // the lines joining each constellation, faded by the depth of their two ends
@@ -318,7 +323,7 @@ function paint(sky: Sky) {
     line.setAttribute('y1', String(a.sy))
     line.setAttribute('x2', String(c.sx))
     line.setAttribute('y2', String(c.sy))
-    line.style.opacity = String((bright(a.z) + bright(c.z)) / 2)
+    line.style.opacity = String((bright(a.z, sky.push) + bright(c.z, sky.push)) / 2)
   })
 
   // each constellation's name sits above its top star, hidden when that star is behind the camera
@@ -329,7 +334,7 @@ function paint(sky: Sky) {
     name.hidden = !anchor.front
     if (!anchor.front) return
     name.style.transform = `translate3d(${anchor.sx}px, ${anchor.sy}px, 0) translate(-50%, calc(-100% - 26px))`
-    name.style.setProperty('--a', bright(anchor.z).toFixed(3))
+    name.style.setProperty('--a', bright(anchor.z, sky.push).toFixed(3))
   })
 
   // the name labels: a name too close to the window edge fades out, and project names come before constellation names

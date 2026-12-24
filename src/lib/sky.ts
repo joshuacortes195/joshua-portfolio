@@ -48,8 +48,8 @@ export const TAN_HALF = Math.tan((25 * Math.PI) / 180)
 // keeps a number between a low and a high
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-// how bright something is at a depth, the near ones are full strength and the far ones fade
-export const bright = (z: number) => clamp(1.3 - (z - 800) / 1800, 0.22, 1)
+// how bright something is at a depth, the near ones are full strength and the far ones fade. push moves the fade back when the chart opens from further out
+export const bright = (z: number, push = 0) => clamp(1.3 - (z - push - 800) / 1800, 0.22, 1)
 // how big a star or speck is drawn at a depth, far ones shrink
 export const grow = (z: number) => clamp(1800 / z, 0.5, 1.5)
 
