@@ -73,6 +73,30 @@
     }
   },
   {
+    "id": "golf-explorer",
+    "title": "Golf Explorer",
+    "description": "Three real golf courses in 3D, rebuilt from public laser scans. Fly over a hole, then stand on the tee and play it.",
+    "stat": "Greens accurate to about 1 cm on points the build never saw",
+    "details": "Golf Explorer turns public laser scans into real golf courses you can fly over and play in the browser: Los Verdes, Rancho Park and Torrey Pines South. A Python pipeline fits the ground at every metre, finds the trees, and measures its own error on points it never saw, about 1 cm on the greens. I modeled the 14 clubs, ball and flag in Blender. The ball flies on published wind tunnel and test range numbers, and every club with a published tour carry lands within 5% of it. The pins and the kinds of trees are made up. No account and no server.",
+    "category": "simulation",
+    "tags": [
+      "TypeScript",
+      "three.js",
+      "GLSL",
+      "Python",
+      "Lidar",
+      "Blender"
+    ],
+    "demo": "https://joshuacortes195.github.io/golf-explorer/",
+    "github": "https://github.com/joshuacortes195/golf-explorer",
+    "media": {
+      "kind": "video",
+      "src": "/media/golf-explorer.mp4",
+      "poster": "/media/golf-explorer.jpg",
+      "alt": "A golf ball flying over a canyon toward a green above the ocean at Torrey Pines South"
+    }
+  },
+  {
     "id": "bible-app",
     "title": "Bible App",
     "description": "Installable Bible app with verse study, reading plans and notes that work offline.",
