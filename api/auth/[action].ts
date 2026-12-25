@@ -1,5 +1,5 @@
 // github login for the admin dashboard
-// needs GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET set in the netlify environment variables
+// needs GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET set in the vercel environment variables
 
 // the only github account allowed into the dashboard, checked by name and by account number
 const ADMIN = (process.env.ADMIN_GITHUB_USER ?? 'joshuacortes195').toLowerCase()
@@ -57,7 +57,7 @@ async function revoke(clientId: string, clientSecret: string, token: string) {
   }
 }
 
-export default async (req: Request) => {
+async function handle(req: Request) {
   const url = new URL(req.url)
   // the site is only ever served over https, so the address is built that way no matter what a proxy header says
   const origin = `https://${url.host}`
@@ -149,5 +149,9 @@ export default async (req: Request) => {
   return backToAdmin(`token=${token}&marker=${marker}`)
 }
 
-// the three addresses this function answers on
-export const config = { path: ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'] }
+// answers on /api/auth/login, /api/auth/callback and /api/auth/logout, anything else gets a 404
+export default {
+  fetch(req: Request) {
+    return /^\/api\/auth\/(login|callback|logout)$/.test(new URL(req.url).pathname) ? handle(req) : reply(404)
+  },
+}

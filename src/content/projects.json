@@ -296,7 +296,7 @@
       "HTML",
       "CSS"
     ],
-    "demo": "https://joshua-portfolio195.netlify.app/play/wordle/",
+    "demo": "https://joshuacortes.vercel.app/play/wordle/",
     "media": {
       "kind": "video",
       "src": "/media/wordle-clone.mp4",
