@@ -75,9 +75,9 @@
   {
     "id": "golf-explorer",
     "title": "Golf Explorer",
-    "description": "Three real golf courses in 3D, rebuilt from public laser scans. Fly over a hole, then stand on the tee and play it.",
-    "stat": "Greens accurate to about 1 cm on points the build never saw",
-    "details": "Golf Explorer turns public laser scans into real golf courses you can fly over and play in the browser: Los Verdes, Rancho Park and Torrey Pines South. A Python pipeline fits the ground at every metre, finds the trees, and measures its own error on points it never saw, about 1 cm on the greens. I modeled the 14 clubs, ball and flag in Blender. The ball flies on published wind tunnel and test range numbers, and every club with a published tour carry lands within 5% of it. The pins and the kinds of trees are made up. No account and no server.",
+    "description": "A 3D guide to seven real golf courses, with distances, green slopes and club fitting.",
+    "stat": "7 courses · greens within 1.6 cm on points the build never saw",
+    "details": "Golf Explorer turns public laser scans into a 3D guide to real golf courses: Pebble Beach, Torrey Pines South, Chambers Bay, Los Verdes, Rancho Park, Oak Quarry and Goose Creek.\n\nWhat you can do\n\n- See how far it is to the front, middle and back of the green, and what it takes to clear each bunker, from the tee or anywhere you tap\n- Read a slope map of every green, with arrows for the way a ball rolls\n- Build clubs from real heads, shafts and grips\n- Get fitted: type in your numbers or give it a launch monitor PDF, and it picks a bag and says why\n- Fly over a hole, or play it\n\nWhat I built\n\n- A Python pipeline that fits the ground at every metre, finds the trees, and measures its own error on points it never saw, 0.8 to 1.6 cm on the greens\n- The clubs, ball and flag, modeled in Blender\n- Ball flight from published wind tunnel and test range numbers. Every club with a published tour carry lands within 5% of it\n- A PDF reader that runs in the browser, so your fitting sheet never leaves your device\n\nLimits\n\nThe pins and the kinds of trees are made up. Greens rebuilt after their scan won't match, and four at Pebble Beach are marked. The fitting only knows the clubs in the workshop, so treat it as a starting point.",
     "category": "simulation",
     "tags": [
       "TypeScript",
