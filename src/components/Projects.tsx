@@ -664,6 +664,8 @@ export default function Projects() {
   const [readFrom, setReadFrom] = useState<{ x: number; y: number } | null>(null)
   // the filter row, the glide pill measures its tabs from here
   const filterRow = useRef<HTMLDivElement>(null)
+  // the star the mouse is pointing at
+  const pointed = useRef<string | null>(null)
   // the star that opened things, focus goes back to it on close
   const opener = useRef<HTMLButtonElement | null>(null)
   // how big the map window is, wider screens get the longer hint
@@ -788,7 +790,7 @@ export default function Projects() {
       sky.gest.vyaw = (-dx * DRAG_TURN) / secs * 0.5 + sky.gest.vyaw * 0.5
       sky.gest.vpitch = (dy * DRAG_TURN) / secs * 0.5 + sky.gest.vpitch * 0.5
       sky.gest.at = now
-      if (Math.hypot(e.clientX - sky.gest.x, e.clientY - sky.gest.y) > 5) sky.gest.moved = true
+      if (Math.hypot(e.clientX - sky.gest.x, e.clientY - sky.gest.y) > 8) sky.gest.moved = true
       setLooked(true)
       kick(sky)
     }
@@ -866,6 +868,54 @@ export default function Projects() {
     }
   }
 
+  // the star under the mouse: the closest dot in reach, so two stars that overlap each get their own clicks, and then the names
+  function starAt(x: number, y: number) {
+    const near: { star: Star; button: HTMLButtonElement; far: number }[] = []
+    let named: { star: Star; button: HTMLButtonElement } | null = null
+    for (const star of stars) {
+      const button = skyRef.current.els[`star:${star.project.id}`] as HTMLButtonElement | null | undefined
+      // a star behind the camera can't be picked
+      if (!button || button.hidden) continue
+      const dot = button.getBoundingClientRect()
+      const far = Math.hypot(x - dot.left - dot.width / 2, y - dot.top - dot.height / 2)
+      if (far <= 26) near.push({ star, button, far })
+      // a faded name can't be picked
+      if (named || button.classList.contains('is-quiet')) continue
+      const box = button.querySelector('b')?.getBoundingClientRect()
+      if (box && x >= box.left - 4 && x <= box.right + 4 && y >= box.top - 6 && y <= box.bottom + 6) named = { star, button }
+    }
+    const dot = near.sort((a, b) => a.far - b.far)[0]
+    // a name running past another star wins, unless the mouse is right on that star's dot
+    return dot && (!named || dot.far <= 14) ? dot : named
+  }
+
+  // a click anywhere on the sky opens the star that was under the press, so a hand that slides a hair still gets the right one
+  function pick(e: ReactMouse) {
+    // enter and space on a star have no spot on screen, the star opens itself for those
+    if (e.detail === 0) return
+    const at = skyRef.current.gest
+    const hit = starAt(at.x, at.y)
+    if (hit) open(hit.star, hit.button)
+  }
+
+  // the mouse on a star or its name plays the clip and shows a hand
+  function point(e: ReactPointer<HTMLDivElement>) {
+    if (!finePointer() || e.buttons) return
+    const id = starAt(e.clientX, e.clientY)?.star.project.id ?? null
+    if (id === pointed.current) return
+    const last = pointed.current
+    pointed.current = id
+    e.currentTarget.style.cursor = id ? 'pointer' : ''
+    setHover(h => id ?? (h === last ? null : h))
+  }
+
+  // the mouse left the sky, so nothing is pointed at anymore
+  function unpoint() {
+    const last = pointed.current
+    pointed.current = null
+    setHover(h => (h === last ? null : h))
+  }
+
   // pulls a project up big, growing out of its star
   function open(star: Star, button: HTMLButtonElement) {
     const box = button.getBoundingClientRect()
@@ -936,6 +986,9 @@ export default function Projects() {
             onKeyDown={keys}
             onPointerDown={grab}
             onClickCapture={letGo}
+            onClick={pick}
+            onPointerMove={point}
+            onPointerLeave={unpoint}
           >
             {/* faint background specks, drawn on a canvas by the paint */}
             <canvas ref={el => { skyRef.current.els['dust'] = el }} className="star-dust" aria-hidden="true" />
@@ -974,9 +1027,10 @@ export default function Projects() {
                         type="button"
                         ref={el => { skyRef.current.els[`star:${s.project.id}`] = el }}
                         className={`star ${dim ? 'is-dim' : ''}`}
-                        onClick={e => open(s, e.currentTarget)}
-                        onPointerEnter={() => finePointer() && setHover(s.project.id)}
-                        onPointerLeave={() => setHover(h => (h === s.project.id ? null : h))}
+                        // no press shrink here, it would slide the star out from under the mouse and the click would miss
+                        data-press="off"
+                        // only the keyboard and screen readers, the mouse and fingers go through pick
+                        onClick={e => e.detail === 0 && open(s, e.currentTarget)}
                         onFocus={e => {
                           setHover(s.project.id)
                           // tabbing onto a star turns the sky so it faces you, a mouse click doesn't move anything
@@ -1007,6 +1061,8 @@ export default function Projects() {
               ref={el => { skyRef.current.els[`pill:${c.id}`] = el }}
               type="button"
               className="star-pill"
+              // placed by a transform like the stars, so no press shrink here either
+              data-press="off"
               hidden
               onClick={() => fly(c.id)}
             >
