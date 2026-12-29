@@ -20,7 +20,7 @@
       "kind": "video",
       "src": "/media/drone-sim.mp4",
       "poster": "/media/drone-sim.jpg",
-      "alt": "A quadcopter flying past a brick building and a small park, with its planned path and the lidar points it sees drawn in"
+      "alt": "A quadcopter flying between buildings under a painted sky, with its planned path and the lidar points it sees drawn in"
     },
     "details": "Drone Sim is an autonomous quadcopter in the browser. The C++ core (6 DOF physics, a cascaded PID controller, 3D A*, a Kalman filter and a simulated lidar) runs as WebAssembly in a three.js city with trees, a skyline, soft shadows and rooms behind the windows. The picture quality adjusts itself to how fast your device is.\n\nWhat you can do\n\n- Pick a waypoint route, a lawnmower search or go home, where it climbs, flies back and lands on the pad\n- Tap to set goals, drop boxes in its way and add wind, and watch it replan\n\nResults\n\n- Over 1000 seeded cities it reached the goal on 1000 of 1000 flights in calm air and 1000 of 1000 in wind\n- Over 100 cities its search covered at least 99.78% of the area in calm air"
   },
@@ -69,7 +69,7 @@
       "kind": "video",
       "src": "/media/event-horizon.mp4",
       "poster": "/media/event-horizon.jpg",
-      "alt": "A black hole with its glowing disk bent into an arch over the top by gravity"
+      "alt": "A black hole with its glowing disk bent into an arch over the top by gravity, in front of a nebula that bends around it"
     }
   },
   {
@@ -77,7 +77,7 @@
     "title": "Golf Explorer",
     "description": "A 3D guide to seven real golf courses, with distances, green slopes and club fitting.",
     "stat": "7 courses · greens within 1.6 cm on points the build never saw",
-    "details": "Golf Explorer turns public laser scans into a 3D guide to real golf courses: Pebble Beach, Torrey Pines South, Chambers Bay, Los Verdes, Rancho Park, Oak Quarry and Goose Creek.\n\nWhat you can do\n\n- See how far it is to the front, middle and back of the green, and what it takes to clear each bunker, from the tee or anywhere you tap\n- Read a slope map of every green, with arrows for the way a ball rolls\n- Build clubs from real heads, shafts and grips\n- Get fitted: type in your numbers or give it a launch monitor PDF, and it picks a bag and says why\n- Fly over a hole, or play it\n\nWhat I built\n\n- A Python pipeline that fits the ground at every metre, finds the trees, and measures its own error on points it never saw, 0.8 to 1.6 cm on the greens\n- The clubs, ball and flag, modeled in Blender\n- Ball flight from published wind tunnel and test range numbers. Every club with a published tour carry lands within 5% of it\n- A PDF reader that runs in the browser, so your fitting sheet never leaves your device\n\nLimits\n\nThe pins and the kinds of trees are made up. Greens rebuilt after their scan won't match, and four at Pebble Beach are marked. The fitting only knows the clubs in the workshop, so treat it as a starting point.",
+    "details": "Golf Explorer turns public laser scans into a 3D guide to real golf courses: Pebble Beach, Torrey Pines South, Chambers Bay, Los Verdes, Rancho Park, Oak Quarry and Goose Creek.\n\nWhat you can do\n\n- See how far it is to the front, middle and back of the green, and what it takes to clear each bunker, from the tee or anywhere you tap\n- Read a slope map of every green, with arrows for the way a ball rolls\n- Build clubs from real heads, shafts and grips\n- Get fitted: type in your numbers or give it a launch monitor PDF, and it picks a bag and says why\n- Move a free camera anywhere on the course, or play the hole\n\nWhat I built\n\n- A Python pipeline that fits the ground at every metre, finds the trees, and measures its own error on points it never saw, 0.8 to 1.6 cm on the greens\n- The clubs, ball and flag, modeled in Blender\n- Trees whose branches are modeled leaf by leaf in Blender and ray traced, a sea made of 12 waves, and five times of day\n- Ball flight from published wind tunnel and test range numbers. Every club with a published tour carry lands within 5% of it\n- A PDF reader that runs in the browser, so your fitting sheet never leaves your device\n\nLimits\n\nThe pins and the kinds of trees are made up. Greens rebuilt after their scan won't match, and four at Pebble Beach are marked. The fitting only knows the clubs in the workshop, so treat it as a starting point.",
     "category": "simulation",
     "tags": [
       "TypeScript",
@@ -93,7 +93,54 @@
       "kind": "video",
       "src": "/media/golf-explorer.mp4",
       "poster": "/media/golf-explorer.jpg",
-      "alt": "The seventh hole at Pebble Beach above the ocean with its distances, then a slope map of its green, then a driver turning in the club workshop"
+      "alt": "The seventh hole at Pebble Beach above the ocean with its distances, then a tree lined hole at Goose Creek, then a driver turning in the club workshop"
+    }
+  },
+  {
+    "id": "the-garage",
+    "title": "The Garage",
+    "description": "Eleven real cars in 3D. Change the paint, wheels and trim, and see the numbers the maker publishes.",
+    "stat": "11 cars · carved by my own Python code · ray traced photos",
+    "details": "The Garage is a 3D car configurator. Pick a car, walk around it in a real shop, change it, and copy a link that opens the same build.\n\nWhat you can do\n\n- Pick from 11 cars, from a 1969 Camaro to a 911 Turbo S\n- Change the paint, the wheels and which parts are black, using the makers' color names\n- Swap body parts on the Skyline: a Z-Tune style front, a vented hood, a carbon GT wing or no wing\n- Watch the way in, which goes past a glowing brake, through a running flat six and out the windshield\n\nWhat I built\n\n- Python code that carves every panel, light and wheel out of a grid where each shape is a distance. The sizes come from measurements I took off photos, scaled with published dimensions\n- A renderer in three.js with a floor that mirrors the car, motion blur, bloom and color grading, and metal flakes under the clear coat\n- A Blender pipeline that ray traces the same cars in the same shop, straight from the site's own list of paints and wheels\n\nLimits\n\nI modeled the cars from pictures and matched the paint by eye, so small details differ. The engine in the way in is my own simplified one. Brand names belong to their owners, and none of them have anything to do with the site.",
+    "category": "web-apps",
+    "tags": [
+      "TypeScript",
+      "React",
+      "three.js",
+      "GLSL",
+      "Python",
+      "Blender"
+    ],
+    "demo": "https://joshuacortes195.github.io/the-garage/",
+    "github": "https://github.com/joshuacortes195/the-garage",
+    "media": {
+      "kind": "video",
+      "src": "/media/the-garage.mp4",
+      "poster": "/media/the-garage.jpg",
+      "alt": "A 911 Turbo S, a Corvette and an F-150 Raptor turning in a dim shop, then a close look at the Turbo S's wheel"
+    }
+  },
+  {
+    "id": "the-rack",
+    "title": "The Rack",
+    "description": "A 3D showroom for target rifles, hunting guns and bows. Turn them around, change the finish and the parts, and see the published numbers.",
+    "stat": "19 items in 3D · carved by my own Python code · 52 tests",
+    "details": "The Rack is a showroom at an indoor range. Each item sits on a stand you can turn, with its finishes, its parts and the numbers the maker publishes.\n\nWhat you can do\n\n- Look through 13 guns and 6 bows, sorted by kind\n- Change the finish, and take sights, scopes and other accessories on and off\n- Pick a caliber, gauge or bow length and see that version's numbers\n- Copy a link that opens the same build\n\nWhat I built\n\n- Python code that carves each model out of a grid where every shape is a distance, from outlines I measured off product photos and scaled with published sizes\n- Shading worked out by following 192 rays of light from every corner of a model\n- A renderer in three.js where the range itself lights the room, with a mirrored stand, dust in the air, motion blur and color grading\n- 52 tests that check the model files, part names, finishes and links\n\nLimits\n\nIt's about looks and published specs only. I modeled everything from pictures, so small details differ. Brand names belong to their owners, and none of them have anything to do with the site.",
+    "category": "web-apps",
+    "tags": [
+      "TypeScript",
+      "React",
+      "three.js",
+      "GLSL",
+      "Python"
+    ],
+    "demo": "https://joshuacortes195.github.io/the-rack/",
+    "github": "https://github.com/joshuacortes195/the-rack",
+    "media": {
+      "kind": "video",
+      "src": "/media/the-rack.mp4",
+      "poster": "/media/the-rack.jpg",
+      "alt": "A match rifle, a compound bow, an AR and a revolver turning on a round stand at an indoor range"
     }
   },
   {
@@ -142,7 +189,7 @@
       "kind": "video",
       "src": "/media/gravity-sandbox.mp4",
       "poster": "/media/gravity-sandbox.jpg",
-      "alt": "Two glowing galaxies of blue and orange stars passing through each other"
+      "alt": "Two galaxies passing through each other in front of a painted nebula"
     }
   },
   {

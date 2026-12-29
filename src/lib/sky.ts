@@ -76,7 +76,7 @@ export function layout(list: Project[], groups: { id: string; label: string }[])
     const base = ballPoint(gi, count, SKY_R)
     const centre = { x: base.x + (rand() - 0.5) * 90, y: base.y + (rand() - 0.5) * 90, z: base.z + (rand() - 0.5) * 90 }
     const turn = rand() * Math.PI * 2
-    const own: Star[] = members.map((project, j) => {
+    const place = (turn: number, rand: () => number): Star[] => members.map((project, j) => {
       // spirals out from the middle one golden angle at a time, and each star gets a random depth so the cluster has some depth
       const r = members.length === 1 ? 0 : Math.sqrt((j + 0.6) / members.length)
       const a = turn + j * 2.39996
@@ -89,6 +89,22 @@ export function layout(list: Project[], groups: { id: string; label: string }[])
       const size = 8 + (project.stat ? 3 : 0) + (project.media?.kind === 'video' ? 2 : 0)
       return { project, p, size, group: g.id }
     })
+    // a crowded constellation gets turned until no two of its stars sit on top of each other in the opening view
+    let own = place(turn, rand)
+    if (members.length > 4 && clusters[0]) {
+      const c = clusters[0].centre
+      const { right, up } = basis({ yaw: Math.atan2(c.x, c.z), pitch: Math.asin(clamp(c.y / Math.hypot(c.x, c.y, c.z), -1, 1)), dist: SKY_R })
+      const flat = (s: Star) => [s.p.x * right.x + s.p.y * right.y + s.p.z * right.z, s.p.x * up.x + s.p.y * up.y + s.p.z * up.z]
+      const gap = (all: Star[]) => {
+        const on = all.map(flat)
+        // names run sideways, so stars need more room above and below each other
+        return Math.min(...on.flatMap((a, i) => on.slice(i + 1).map(b => Math.hypot((a[0] - b[0]) * 0.6, a[1] - b[1]))))
+      }
+      for (let k = 0; k < 60; k++) {
+        const tried = place(turn + (k / 60) * Math.PI * 2, seeded(`${g.id}${k}`))
+        if (gap(tried) > gap(own)) own = tried
+      }
+    }
     // joins the stars left to right so each constellation reads as one shape
     const sorted = [...own].sort((a, b) => a.p.x - b.p.x)
     sorted.slice(1).forEach((s, i) => links.push({ a: sorted[i], b: s, group: g.id }))
