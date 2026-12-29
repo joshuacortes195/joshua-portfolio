@@ -84,6 +84,11 @@ type Sky = {
   readout: (x: number, y: number, z: number) => void
   // the star the mouse or keyboard is on, its peek card follows it
   hover: string | null
+  // the category picked in the filter row, and what to do once the sky has been turned away from it
+  picked: string | null
+  unpick: () => void
+  // true once a hand turned the sky since the last flight
+  turned: boolean
   // every pointer down on the map, for dragging and pinching
   pts: Map<number, { x: number; y: number }>
   // measured name widths, kept so the label check doesn't measure every frame
@@ -108,6 +113,9 @@ function createSky(): Sky {
     els: {},
     readout: () => {},
     hover: null,
+    picked: null,
+    unpick: () => {},
+    turned: false,
     pts: new Map(),
     widths: {},
     framed: false,
@@ -480,6 +488,24 @@ function paint(sky: Sky) {
     }
   }
 
+  // turning the sky until another constellation sits closer to the middle lets go of the picked one
+  if (sky.picked && sky.turned && !sky.fly) {
+    let near: string | null = null
+    let best = Infinity
+    for (const c of scene.clusters) {
+      const s = at(c.centre)
+      const far = s.front ? Math.hypot(s.sx - w / 2, s.sy - h / 2) : Infinity
+      if (far < best) {
+        best = far
+        near = c.id
+      }
+    }
+    if (near !== sky.picked) {
+      sky.picked = null
+      sky.unpick()
+    }
+  }
+
   // the readout shows the sky point the camera looks at, on the near side of the ball
   sky.readout(b.dir.x * LOOK_R, b.dir.y * LOOK_R, b.dir.z * LOOK_R)
 }
@@ -668,6 +694,8 @@ export default function Projects() {
   const pointed = useRef<string | null>(null)
   // the star that opened things, focus goes back to it on close
   const opener = useRef<HTMLButtonElement | null>(null)
+  // true for the moment focus is handed back to that star
+  const returning = useRef(false)
   // how big the map window is, wider screens get the longer hint
   const [size, setSize] = useState({ w: 1200, h: 675 })
   const wide = size.w >= 640
@@ -704,6 +732,7 @@ export default function Projects() {
   useLayoutEffect(() => {
     const sky = skyRef.current
     sky.readout = (x, y, z) => odo.current?.set(x, y, z)
+    sky.unpick = () => setFilter(ALL)
   }, [])
 
   // a new set of stars hands the sky its scene and asks for a frame
@@ -714,6 +743,15 @@ export default function Projects() {
     if (!sky.framed && clusters[0]) frameFirst(sky, clusters[0].centre)
     kick(sky)
   }, [stars, clusters, links])
+
+  // a hand turned the sky: the hint goes away, and so does the card of a star that only had it because it was open before
+  function turned(sky: Sky) {
+    sky.turned = true
+    setLooked(true)
+    setHover(null)
+    const on = document.activeElement
+    if (on instanceof HTMLElement && on.classList.contains('star')) on.blur()
+  }
 
   // a new hover or filter asks for a frame, so the peek card and the dimmed stars repaint
   useEffect(() => {
@@ -757,7 +795,7 @@ export default function Projects() {
         sky.fly = null
         sky.vel = { yaw: 0, pitch: 0 }
         sky.cam.yaw -= e.deltaX * k * WHEEL_TURN
-        setLooked(true)
+        turned(sky)
         kick(sky)
       }
     }
@@ -791,7 +829,7 @@ export default function Projects() {
       sky.gest.vpitch = (dy * DRAG_TURN) / secs * 0.5 + sky.gest.vpitch * 0.5
       sky.gest.at = now
       if (Math.hypot(e.clientX - sky.gest.x, e.clientY - sky.gest.y) > 8) sky.gest.moved = true
-      setLooked(true)
+      if (sky.gest.moved) turned(sky)
       kick(sky)
     }
     // a lifted finger or mouse: the last flick carries on for a moment, unless it had stopped before letting go
@@ -855,7 +893,10 @@ export default function Projects() {
     const turn = TURN_KEYS[e.key]
     if (turn) {
       e.preventDefault()
+      // the star keeps its place in the tab order, only its card closes
+      sky.turned = true
       setLooked(true)
+      setHover(null)
       nudge(sky, turn[0], turn[1])
       return
     }
@@ -924,10 +965,19 @@ export default function Projects() {
     setFocus({ id: star.project.id, x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }
 
+  // hands focus back to the star a project was opened from
+  function giveBack() {
+    returning.current = true
+    opener.current?.focus({ preventScroll: true })
+    returning.current = false
+  }
+
   // flies the camera to face a constellation
   function fly(id: string) {
     const c = clusters.find(k => k.id === id)
-    if (c) flyTo(skyRef.current, aimAt(c.centre))
+    if (!c) return
+    skyRef.current.turned = false
+    flyTo(skyRef.current, aimAt(c.centre))
   }
 
   const github = safeLink(site.github)
@@ -960,6 +1010,7 @@ export default function Projects() {
                 type="button"
                 onClick={() => {
                   setFilter(c.id)
+                  skyRef.current.picked = c.id === ALL ? null : c.id
                   // picking a category also flies the camera to it
                   if (c.id !== ALL) fly(c.id)
                 }}
@@ -1032,6 +1083,8 @@ export default function Projects() {
                         // only the keyboard and screen readers, the mouse and fingers go through pick
                         onClick={e => e.detail === 0 && open(s, e.currentTarget)}
                         onFocus={e => {
+                          // focus coming back from a closed project shouldn't pop its card open again
+                          if (returning.current) return
                           setHover(s.project.id)
                           // tabbing onto a star turns the sky so it faces you, a mouse click doesn't move anything
                           if (e.currentTarget.matches(':focus-visible')) faceStar(skyRef.current, s)
@@ -1091,7 +1144,7 @@ export default function Projects() {
           from={focus}
           label={label(focused.category)}
           onClose={() => setFocus(null)}
-          onClosed={() => opener.current?.focus({ preventScroll: true })}
+          onClosed={giveBack}
           onReadMore={from => {
             setFocus(null)
             setReadFrom(from)
@@ -1101,7 +1154,7 @@ export default function Projects() {
       )}
 
       {/* the full write-up for one project, on top of the page */}
-      {reading && <ProjectDetail project={reading} from={readFrom ?? undefined} onClose={() => setReading(null)} onClosed={() => opener.current?.focus({ preventScroll: true })} />}
+      {reading && <ProjectDetail project={reading} from={readFrom ?? undefined} onClose={() => setReading(null)} onClosed={giveBack} />}
     </section>
   )
 }
